@@ -1,0 +1,39 @@
+:root {
+  font-family: Arial, sans-serif;
+  color: #374151;
+  background: #fbf6f1;
+}
+
+body {
+  margin: 0;
+}
+
+header,
+nav,
+main {
+  padding: 1rem;
+}
+
+header,
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+header {
+  justify-content: space-between;
+  background: #990000;
+}
+
+header a {
+  color: white;
+}
+
+nav a {
+  color: #990000;
+}
+
+nav a[aria-current='page'] {
+  font-weight: bold;
+}
