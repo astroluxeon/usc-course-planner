@@ -6,6 +6,7 @@ import com.astroluxeon.usccourseplanner.model.enums.Term;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Represents a course and its catalog information. */
@@ -16,10 +17,10 @@ public class Course {
     private String courseID;
     private CourseStatus courseStatus;
     private String department;
-    private List<RequirementType> requirementTypes = List.of();
-    private List<Term> offeredTerms = List.of();
+    private List<RequirementType> requirementTypes = new ArrayList<>();
+    private List<Term> offeredTerms = new ArrayList<>();
     private double units;
-    private List<String> prerequisiteCourseIDs = List.of();
+    private List<String> prerequisiteCourseIDs = new ArrayList<>();
     private String description;
-    private List<Section> sections = List.of();
+    private List<Section> sections = new ArrayList<>();
 }
