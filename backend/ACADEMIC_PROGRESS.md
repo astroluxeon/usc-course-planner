@@ -55,15 +55,16 @@ Set<String> eligible = progressService.getEligibleRequiredCourseIds(record, prer
 // {CSCI-270}: opt out of that assumption when only earned credit should count.
 Set<String> earnedCreditEligible = progressService.getEligibleRequiredCourseIds(record, prerequisites, false);
 
-// Gives the recorded status and missing prerequisites when explaining exclusions.
+// Single-course evaluation also assumes in-progress courses will pass.
 CourseEligibility explanation = prerequisiteService.evaluate(record, "CSCI-356", List.of("CSCI-201"));
 ```
 
 Every prerequisite in the design's flat list is required (AND). Completed and
-transferred courses satisfy prerequisites. Required-course eligibility assumes
-in-progress courses will pass by default; pass `false` to count only earned credit.
-Direct `PrerequisiteService` calls count only earned credit by default and accept
-`true` to assume in-progress courses will pass. Course statuses are never changed.
+transferred courses satisfy prerequisites. All eligibility functions assume
+in-progress courses will pass by default: `PrerequisiteService.evaluate`,
+`PrerequisiteService.getEligibleCourseIds`, and
+`AcademicProgressService.getEligibleRequiredCourseIds`. Pass `false` to an explicit
+boolean overload to count only earned credit. Course statuses are never changed.
 All three recorded statuses exclude the course itself from being selected again.
 Proposed eligible courses do not satisfy other proposed courses' prerequisites.
 

@@ -40,18 +40,26 @@ class PrerequisiteServiceTest {
     }
 
     @Test
-    void onlyExplicitFutureTermAssumptionAllowsInProgressPrerequisites() {
-        var conservative = service.evaluate(record, "CSCI-356", List.of("CSCI-201"));
+    void assumesInProgressPrerequisitesWillPassUnlessExplicitlyDisabled() {
+        var projected = service.evaluate(record, "CSCI-356", List.of("CSCI-201"));
+        assertTrue(projected.isEligible());
+        assertTrue(projected.missingPrerequisiteCourseIds().isEmpty());
+        assertEquals(projected, service.evaluate(record, "CSCI-356", List.of("CSCI-201"), true));
+
+        var conservative = service.evaluate(record, "CSCI-356", List.of("CSCI-201"), false);
         assertFalse(conservative.isEligible());
         assertEquals(Set.of("CSCI-201"), conservative.missingPrerequisiteCourseIds());
-        assertTrue(service.evaluate(record, "CSCI-356", List.of("CSCI-201"), true).isEligible());
+
+        var stillMissing = service.evaluate(record, "CSCI-999", List.of("CSCI-201", "CSCI-350"));
+        assertFalse(stillMissing.isEligible());
+        assertEquals(Set.of("CSCI-350"), stillMissing.missingPrerequisiteCourseIds());
         assertEquals(Set.of("CSCI-201"), record.getInProgressCourseIds());
     }
 
     @Test
     void excludesAllRecordedCoursesEvenWhenTheirPrerequisitesAreSatisfied() {
         for (RecordCourse course : record.getCourses()) {
-            var result = service.evaluate(record, course.getCourseId(), List.of(), true);
+            var result = service.evaluate(record, course.getCourseId(), List.of());
             assertFalse(result.isEligible());
             assertEquals(course.getCourseStatus(), result.recordedStatus());
         }
@@ -65,7 +73,8 @@ class PrerequisiteServiceTest {
                 "CSCI-356", List.of("CSCI-201"),
                 "CSCI-104", List.of());
 
-        assertEquals(Set.of("CSCI-270"), service.getEligibleCourseIds(record, catalog));
+        assertEquals(Set.of("CSCI-270", "CSCI-356"), service.getEligibleCourseIds(record, catalog));
+        assertEquals(Set.of("CSCI-270"), service.getEligibleCourseIds(record, catalog, false));
         assertEquals(Set.of("CSCI-270", "CSCI-356"), service.getEligibleCourseIds(record, catalog, true));
     }
 

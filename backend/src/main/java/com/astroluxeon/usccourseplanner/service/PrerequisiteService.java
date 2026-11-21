@@ -16,10 +16,10 @@ import java.util.Set;
 /** Checks the design's flat prerequisite list: every listed course must be satisfied. */
 @Service
 public class PrerequisiteService {
-    /** Conservative default: in-progress work does not satisfy a prerequisite yet. */
+    /** Assumes current in-progress courses will pass when checking prerequisites for a later term. */
     public CourseEligibility evaluate(AcademicRecord record, String courseId,
                                       Collection<String> prerequisiteCourseIds) {
-        return evaluate(record, courseId, prerequisiteCourseIds, false);
+        return evaluate(record, courseId, prerequisiteCourseIds, true);
     }
 
     /**
@@ -32,10 +32,13 @@ public class PrerequisiteService {
         return evaluate(statuses(record), courseId, prerequisiteCourseIds, assumeInProgressCompleted);
     }
 
-    /** Missing catalog entries remain unknown; an explicitly empty list means no prerequisites. */
+    /**
+     * Assumes in-progress courses will pass. Missing catalog entries remain unknown;
+     * an explicitly empty list means no prerequisites.
+     */
     public Set<String> getEligibleCourseIds(AcademicRecord record,
                                            Map<String, ? extends Collection<String>> prerequisitesByCourseId) {
-        return getEligibleCourseIds(record, prerequisitesByCourseId, false);
+        return getEligibleCourseIds(record, prerequisitesByCourseId, true);
     }
 
     public Set<String> getEligibleCourseIds(AcademicRecord record,
