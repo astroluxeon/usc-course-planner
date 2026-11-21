@@ -1,3 +1,16 @@
-// Course catalog information exposed by the backend.
-// Placeholder: add the implementation when the backend API contract is defined.
-export {}
+export type Term = 'FALL' | 'SPRING' | 'SUMMER'
+
+export interface CourseSearchResult {
+  courseID: string
+  courseName: string
+  department: string
+  units: number
+  description: string | null
+  offeredTerms: Term[]
+}
+
+export interface CourseSearchFilters {
+  query?: string
+  department?: string
+  term?: Term
+}
