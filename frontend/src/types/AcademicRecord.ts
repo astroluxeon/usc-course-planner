@@ -1,3 +1,8 @@
-// Major, minor, completed courses, and remaining requirements.
-// Placeholder: add the implementation when the backend API contract is defined.
-export {}
+import type { Requirement } from './Requirement'
+
+export interface AcademicRecord {
+  id: string
+  major: string
+  minor?: string
+  requirements: Requirement[]
+}

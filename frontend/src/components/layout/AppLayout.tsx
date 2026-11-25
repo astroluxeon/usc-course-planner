@@ -1,16 +1,19 @@
 import { Outlet } from 'react-router'
 import Header from './Header'
 import Sidebar from './Sidebar'
+import { useAuth } from '../../hooks/useAuth'
+import LoadingIndicator from '../common/LoadingIndicator'
 
 export default function AppLayout() {
-  // Provides the shared header, navigation, and page content area.
+  const { loading } = useAuth()
   return (
     <>
+      <a className="skip-link" href="#main">Skip to content</a>
       <Header />
-      <Sidebar />
-      <main>
-        <Outlet />
-      </main>
+      <div className="app-shell">
+        <Sidebar />
+        <main id="main">{loading ? <LoadingIndicator label="Checking your session…" /> : <Outlet />}</main>
+      </div>
     </>
   )
 }

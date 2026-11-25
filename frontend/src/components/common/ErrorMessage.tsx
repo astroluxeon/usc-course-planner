@@ -1,4 +1,3 @@
-export default function ErrorMessage() {
-  // Displays an error message to the user.
-  return null
+export default function ErrorMessage({ message }: { message: string }) {
+  return <p className="notice error" role="alert">{message}</p>
 }

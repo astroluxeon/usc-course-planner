@@ -1,4 +1,3 @@
-export default function LoadingIndicator() {
-  // Displays feedback while an operation is in progress.
-  return null
+export default function LoadingIndicator({ label = 'Loading…' }: { label?: string }) {
+  return <p className="loading" role="status"><span className="spinner" aria-hidden="true" />{label}</p>
 }

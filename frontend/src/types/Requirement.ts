@@ -1,3 +1,9 @@
-// Academic requirement information and eligible course options.
-// Placeholder: add the implementation when the backend API contract is defined.
-export {}
+import type { RequirementType, CourseStatus } from './enums'
+
+export interface Requirement {
+  id: string
+  name: string
+  type: RequirementType | 'PRE_MAJOR'
+  status: CourseStatus | 'REMAINING'
+  courseCodes?: string[]
+}
