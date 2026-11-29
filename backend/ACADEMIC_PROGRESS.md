@@ -1,8 +1,10 @@
 # Academic progress and prerequisites
 
-This feature consumes an `AcademicRecord` after STARS parsing. The parser, catalog
-`Course` class, controllers, repositories, database mappings, and plan generation
-remain separate work. The models here are domain objects, not JPA entities.
+This feature consumes an `AcademicRecord` after STARS parsing and works with the
+catalog models and JSON loader from PR #4. STARS parsing, controllers, academic
+record persistence, and plan generation remain separate work. `AcademicRecord`,
+`RecordCourse`, and `Requirement` are domain objects, not JPA entities; the catalog
+`Course`, `Section`, `MeetingTime`, and `Tag` classes are JPA entities.
 
 ## Parser contract
 
@@ -30,33 +32,54 @@ remain separate work. The models here are domain objects, not JPA entities.
 
 ## Catalog and planner contract
 
-`PrerequisiteService` accepts a course ID and its prerequisite IDs. This matches
-the design's `Course.courseID` and `Course.prerequisiteCourseIDs` without needing
-to implement or modify `Course` yet. A future catalog caller can construct a
-`Map<String, List<String>>` from those fields.
+`PrerequisiteService` accepts a course ID and its prerequisite IDs. The catalog
+uses `Course.code` as its ID, `title` as its name, integer `units`, and a
+`Set<Course>` relationship for `prerequisites`. These replace the earlier
+scaffold's `courseID`, `courseName`, and `prerequisiteCourseIDs`; keeping duplicate
+fields would let the loader and eligibility checks disagree. Catalog codes use
+one space, for example `CSCI 104L`, and parser output must use the same format.
+
+Construct the prerequisite map while the catalog relationships are loaded
+(inside a transaction when using repositories):
+
+```java
+Map<String, List<String>> prerequisites = catalogCourses.stream().collect(
+        Collectors.toMap(Course::getCode,
+                course -> course.getPrerequisites().stream().map(Course::getCode).toList()));
+```
+
+`Course` uses Lombok getters/setters and a public no-argument constructor, plus
+the catalog's `Course(String code)`, `addSection`, and `removeSection` helpers.
+Use the section helpers when changing ownership so the owning side is populated
+and orphan removal works. All catalog collections have mutable defaults.
+`courseStatus`, `requirementTypes`, and `offeredTerms` remain available as
+transient planning metadata and are not persisted or populated by the catalog
+loader. Per-student progress belongs in `RecordCourse`, requirement tags in
+`Course.tags`, and actual term offerings in `Section`.
 
 ```java
 AcademicRecord record = new AcademicRecord("Computer Science", null,
-        List.of(new RecordCourse("CSCI-104", CourseStatus.COMPLETED),
-                new RecordCourse("CSCI-201", CourseStatus.INPROGRESS)),
+        List.of(new RecordCourse("CSCI 104L", CourseStatus.COMPLETED),
+                new RecordCourse("CSCI 170", CourseStatus.TRANSFERRED),
+                new RecordCourse("CSCI 201", CourseStatus.INPROGRESS)),
         List.of(new Requirement(RequirementType.MAJOR, "Core", 1,
-                List.of("CSCI-270", "CSCI-356"))));
+                List.of("CSCI 270", "CSCI 310"))));
 
 Map<String, List<String>> prerequisites = Map.of(
-        "CSCI-270", List.of("CSCI-104"),
-        "CSCI-356", List.of("CSCI-201"));
+        "CSCI 270", List.of("CSCI 104L", "CSCI 170"),
+        "CSCI 310", List.of("CSCI 201"));
 
 PrerequisiteService prerequisiteService = new PrerequisiteService();
 AcademicProgressService progressService = new AcademicProgressService(prerequisiteService);
 
-// {CSCI-270, CSCI-356}: required-course planning assumes in-progress courses will pass.
+// {CSCI 270, CSCI 310}: required-course planning assumes in-progress courses will pass.
 Set<String> eligible = progressService.getEligibleRequiredCourseIds(record, prerequisites);
 
-// {CSCI-270}: opt out of that assumption when only earned credit should count.
+// {CSCI 270}: opt out of that assumption when only earned credit should count.
 Set<String> earnedCreditEligible = progressService.getEligibleRequiredCourseIds(record, prerequisites, false);
 
 // Single-course evaluation also assumes in-progress courses will pass.
-CourseEligibility explanation = prerequisiteService.evaluate(record, "CSCI-356", List.of("CSCI-201"));
+CourseEligibility explanation = prerequisiteService.evaluate(record, "CSCI 310", List.of("CSCI 201"));
 ```
 
 Every prerequisite in the design's flat list is required (AND). Completed and
@@ -90,10 +113,21 @@ database configuration:
 
 ```powershell
 cd backend
-.\mvnw.cmd "-Dtest=AcademicRecordTest,PrerequisiteServiceTest,AcademicProgressServiceTest" test
+.\mvnw.cmd "-Dtest=AcademicRecordTest,PrerequisiteServiceTest,AcademicProgressServiceTest,CourseDataServiceTest" test
 ```
 
-Validation: all 20 focused tests passed, with the backend compiled for Java 21.
-The full suite ran 21 tests; only the existing `contextLoads` test errored because
-the application's datasource is not configured (`Failed to determine a suitable
-driver class`). No database or application startup configuration was changed.
+Validation: all 28 focused tests passed, with the backend compiled for Java 21.
+The catalog tests use a disposable H2 database with Hibernate creating/dropping
+the schema and Flyway disabled only for that test class. They verify catalog
+loading, updates, orphan removal, invalid JSON, and imported prerequisite
+relationships feeding academic progress filtering, including the default
+in-progress policy and its explicit opt-out.
+
+The full suite ran 29 tests; only the existing `contextLoads` test errored because
+placeholder repositories include non-entity domain classes (`Requirement` was
+reported as "Not a managed type"). No production database, repository scanning,
+or application startup configuration was changed.
+
+The catalog loader and its test use Jackson 3 packages and the Spring Boot 4
+`DataJpaTest` package, consistent with the project's Spring Boot dependency.
+See the [Spring Boot migration guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide).
