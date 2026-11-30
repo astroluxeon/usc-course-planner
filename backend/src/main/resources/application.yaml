@@ -1,3 +1,13 @@
 spring:
   application:
     name: usccourseplanner
+  servlet:
+    multipart:
+      # A printed STARS report is a few hundred KB; 10 MB is generous headroom.
+      max-file-size: 10MB
+      max-request-size: 12MB
+
+app:
+  cors:
+    # Vite dev server. Add deployed frontend origins here rather than in code.
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173

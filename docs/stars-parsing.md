@@ -1,0 +1,84 @@
+# STARS report upload and parsing
+
+A student uploads the PDF of their STARS report and gets back a structured record: their program, their unit totals, every course they've taken or are taking, and what each requirement still needs. That record is what the planner builds a four-year plan from.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Text extraction | `backend/.../parser/StarsPdfTextExtractor.java` |
+| Parser | `backend/.../parser/STARSReportParser.java` |
+| Result shape | `backend/.../parser/StarsReport.java` |
+| Title lookup | `backend/.../parser/CourseTitleResolver.java`, `service/CatalogCourseTitleResolver.java` |
+| Service | `backend/.../service/StarsReportService.java` |
+| Endpoint | `backend/.../controller/AcademicRecordController.java` |
+| Tests + fixture | `backend/src/test/.../parser/`, `backend/src/test/resources/stars/sample-report.txt` |
+| Upload UI | `frontend/src/components/academic-record/StarsReportUpload.tsx` |
+| API client | `frontend/src/services/academicRecordApi.ts`, `apiClient.ts` |
+| Types | `frontend/src/types/AcademicRecord.ts` |
+
+## The endpoint
+
+```
+POST /api/academic-record/stars     multipart/form-data, one part named "file"
+200 -> StarsReport as JSON
+400 -> {"message": "..."}   written for a student to read, not a stack trace
+```
+
+Nothing is written to the database yet. `AcademicRecord` and `RecordCourse` are still placeholder classes, so the service returns the parse result straight to the caller. Persisting it is a small addition to `StarsReportService` once those entities exist.
+
+## What a STARS report looks like
+
+Students save the report with the browser's **Print Report** button, so the upload is a print-to-PDF of the STARS web page. It has a real text layer, which is why PDFBox is enough and no OCR is involved. A scan or a screenshot has no text layer and is rejected with a message saying so.
+
+The report is a series of blocks separated by lines of underscores. A block has a status and a title, then unit or GPA totals, then numbered sub-requirements, each of which can list courses and the codes you may pick from if it isn't satisfied yet.
+
+A course row looks like this:
+
+```
+20253 CSCI103    L        4.0 B     Object Oriented Programming
+20263 CSCI201             4.0 RG >IPPrinciples of Software Develo
++     20253 MATH225       4.0 C+    Linear Algebra and Linear Dif
+```
+
+That is: term code, course code, suffix letters, units, grade, an optional course flag, and the title.
+
+### Things that make it awkward
+
+- **The `>IP` flag runs into the title** with no space, so it has to be split off rather than left glued to the front of the name.
+- **The gap between department and number is inconsistent** (`CSCI103`, `EE 109`, `EE   364`) because the department is its own fixed-width column. Codes are normalized to `DEPT NUM`.
+- **Suffix letters are a separate column.** `L` means the course has a lab, and the catalog spells that course `CSCI 103L`, so the suffix is folded back into the code. `G`, `W`, `M`, `P` are GE markers; the catalog may append them in lower case (`PSYC 100Lg`), so `StarsReport.Course.lookupCandidates()` offers several spellings, most specific first.
+- **Term codes are five digits**: four for the year, then `1` Spring, `2` Summer, `3` Fall. `20253` is Fall 2025.
+- **The same course appears under several requirements.** Rows are collapsed on code plus term.
+- **`99993 TRNSFR WORK` is a total, not a course.** It becomes `units.transferred`.
+- **The legend at the end contains example rows** that look exactly like course rows. Parsing stops at the legend.
+
+## Titles are truncated at the source
+
+This is the one thing worth knowing before changing any of this.
+
+**STARS cuts the title column at 29 characters.** `Discrete Methods in Computer Science` is printed as `Discrete Methods in Computer`, and `Principles of Software Development` as `Principles of Software Develo`. The missing characters are not in the PDF at all, so no change to the PDF library or the extraction settings will bring them back.
+
+The course code survives intact, so the fix is to look the code up in the course catalog, which is loaded from classes.usc.edu data by `CourseDataService`. Each course carries a `titleSource` saying what you're looking at:
+
+| `titleSource` | Meaning |
+|---|---|
+| `CATALOG` | Full title, looked up by code. Trust this one. |
+| `STARS` | Short enough that STARS printed it whole. |
+| `STARS_TRUNCATED` | Reached the column width and the catalog doesn't have the course, so it may be missing the end. The UI marks it "(shortened)". |
+
+**So the catalog is what makes titles complete.** A course missing from `backend/src/main/resources/catalog/` will show a shortened title whenever its real name is 30 characters or longer. Adding courses to the catalog fixes those with no change to the parser.
+
+One edge: a title cut at the width whose 30th character was a space comes through at 28 characters, which is indistinguishable from a genuinely 28-character title. Those are left unflagged rather than marking every title of that length as suspect.
+
+## Validation
+
+The upload is rejected outright, with a message for the student, when the file is empty, isn't a PDF, is password protected, is damaged, has no text layer, has far too many pages, or has none of the markers a STARS report has.
+
+Everything milder is a **warning** on `report.warnings` and the record is still returned, because a report that parses oddly is usually still mostly right and worth showing. Warnings cover titles that couldn't be completed, a missing name or program, course rows that don't add up against the report's own totals, and a report with no in-progress courses.
+
+## Changing the parser
+
+`STARSReportParser` is a pure function of the text: no Spring, no database. Tests run against `src/test/resources/stars/sample-report.txt`, which mirrors a real report's layout with invented student data and deliberately includes every awkward case listed above. Add a case to the fixture before fixing a parsing bug.
+
+Real STARS reports contain a student's name, USC ID and full academic history, so don't commit one. The parser never reads the ID number, deliberately: the planner doesn't need it, and not reading it means it can't reach the logs, the response or the database.
