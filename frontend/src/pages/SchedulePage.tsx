@@ -33,8 +33,12 @@ function swap(courses: PlanViewCourse[], courseId: string, alternative: PlanView
 }
 
 export default function SchedulePage() {
-  // Provides the calendar view for a generated or saved plan, with conflicts and alternatives.
   const { planId } = useParams()
+  return <ScheduleView key={planId ?? 'sample'} planId={planId} />
+}
+
+function ScheduleView({ planId }: { planId: string | undefined }) {
+  // Remount when the route changes so the previous plan and its checks cannot leak into this one.
   const [plan] = useState(() => loadPlan(planId))
   const [courses, setCourses] = useState(plan.courses)
   const [preferences, setPreferences] = useState<Preferences | null>(null)
@@ -86,8 +90,8 @@ export default function SchedulePage() {
   }, [courses, preferences, guest])
 
   const checking = preferences !== null && check?.courses !== courses
-  const result = check?.result ?? null
-  const error = loadError ?? check?.error ?? null
+  const result = check?.courses === courses ? check.result : null
+  const error = loadError ?? (check?.courses === courses ? check.error : null)
   const issues = result?.issues ?? []
   const errorCount = issues.filter((i) => i.severity === 'ERROR').length
   const totalUnits = result?.totalUnits ?? courses.reduce((sum, c) => sum + (c.units ?? 0), 0)

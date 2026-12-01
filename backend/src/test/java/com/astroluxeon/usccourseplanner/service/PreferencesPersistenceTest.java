@@ -32,7 +32,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @DataJpaTest
 class PreferencesPersistenceTest {
 
-    /** Only the preferences repository; others still point at placeholder classes that aren't entities. */
+    /** Keep this persistence slice focused on preferences. */
     @TestConfiguration
     @EnableJpaRepositories(
             basePackageClasses = PreferencesRepository.class,
@@ -111,6 +111,12 @@ class PreferencesPersistenceTest {
         assertThat(read.preferredEndTime()).isEqualTo(LocalTime.of(17, 0));
         assertThat(read.preferredCourses()).containsExactly("CSCI 310", "MATH 225");
         assertThat(read.excludedCourses()).containsExactly("EE 450");
+        Object[] storedTimes = (Object[]) em.createNativeQuery(
+                        "SELECT CAST(preferred_time_start AS VARCHAR), CAST(preferred_time_end AS VARCHAR) "
+                                + "FROM preferences WHERE user_id = ?")
+                .setParameter(1, alice.toString()).getSingleResult();
+        assertThat(storedTimes[0].toString()).isEqualTo("09:00:00");
+        assertThat(storedTimes[1].toString()).isEqualTo("17:00:00");
     }
 
     @Test

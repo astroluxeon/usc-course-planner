@@ -55,7 +55,7 @@ public record PlanCheckRequest(
 
     /** Same shape as the planner's MeetingSlot. No days or no times means TBA, which never conflicts. */
     public record Meeting(
-            List<DayOfWeek> days,
+            List<@NotNull(message = "Meeting days can't contain an empty day.") DayOfWeek> days,
             @JsonFormat(pattern = "HH:mm") LocalTime start,
             @JsonFormat(pattern = "HH:mm") LocalTime end) {
 

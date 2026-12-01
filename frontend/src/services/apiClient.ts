@@ -2,7 +2,7 @@
 // Sends the session cookie on every request and, for POST/PUT/PATCH/DELETE, copies the
 // XSRF-TOKEN cookie into the X-XSRF-TOKEN header as the backend's CSRF setup expects.
 
-export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
 
 /** An error response from the backend; message is the {"error": "..."} text when there is one. */
 export class ApiError extends Error {

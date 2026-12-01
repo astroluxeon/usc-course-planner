@@ -1,9 +1,14 @@
 package com.astroluxeon.usccourseplanner.service;
 
+import com.astroluxeon.usccourseplanner.model.AcademicRecord;
 import com.astroluxeon.usccourseplanner.model.Course;
 import com.astroluxeon.usccourseplanner.model.MeetingTime;
+import com.astroluxeon.usccourseplanner.model.RecordCourse;
+import com.astroluxeon.usccourseplanner.model.Requirement;
 import com.astroluxeon.usccourseplanner.model.Section;
 import com.astroluxeon.usccourseplanner.model.Tag;
+import com.astroluxeon.usccourseplanner.model.enums.CourseStatus;
+import com.astroluxeon.usccourseplanner.model.enums.RequirementType;
 import com.astroluxeon.usccourseplanner.model.enums.SectionType;
 import com.astroluxeon.usccourseplanner.model.enums.Term;
 import com.astroluxeon.usccourseplanner.repository.CourseRepository;
@@ -23,11 +28,14 @@ import org.springframework.context.annotation.FilterType;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,8 +48,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CourseDataServiceTest {
 
     /**
-     * Only load the catalog repositories. The other repositories (Plan, User, ...)
-     * point at placeholder classes that aren't entities yet and would fail to load.
+     * Keep this catalog slice focused on the repositories used by the importer.
      */
     @TestConfiguration
     @EnableJpaRepositories(
@@ -76,7 +83,10 @@ class CourseDataServiceTest {
 
     @Test
     void loadsSampleCatalog() throws Exception {
-        ImportResult result = service.importCatalog(sampleFile());
+        ImportResult result;
+        try (InputStream in = getClass().getResourceAsStream("/catalog/catalog.json")) {
+            result = service.importCatalog(in);
+        }
         flushAndClear();
 
         assertThat(result.coursesCreated()).isEqualTo(7);
@@ -96,6 +106,38 @@ class CourseDataServiceTest {
 
         assertThat(courses.findByTags_Name("CS-CORE")).hasSize(5);
         assertThat(sections.findByCourse_CodeAndTermAndYear("CSCI 104L", Term.SPRING, 2027)).hasSize(2);
+    }
+
+    @Test
+    void importedPrerequisitesSupportAcademicProgressPlanning() throws Exception {
+        service.importCatalog(sampleFile());
+        flushAndClear();
+
+        var prerequisites = courses.findAll().stream().collect(Collectors.toMap(
+                Course::getCode,
+                course -> course.getPrerequisites().stream().map(Course::getCode).toList()));
+        var record = new AcademicRecord("Computer Science", null,
+                List.of(new RecordCourse("CSCI 104L", CourseStatus.COMPLETED),
+                        new RecordCourse("CSCI 170", CourseStatus.TRANSFERRED),
+                        new RecordCourse("CSCI 201", CourseStatus.INPROGRESS)),
+                List.of(new Requirement(RequirementType.MAJOR, "Upper division", 1,
+                        List.of("CSCI 201", "CSCI 270", "CSCI 310"))));
+        var progress = new AcademicProgressService(new PrerequisiteService());
+
+        assertThat(progress.getEligibleRequiredCourseIds(record, prerequisites))
+                .containsExactlyInAnyOrder("CSCI 270", "CSCI 310");
+        assertThat(progress.getEligibleRequiredCourseIds(record, prerequisites, false))
+                .containsExactly("CSCI 270");
+        assertThat(record.getInProgressCourseIds()).containsExactly("CSCI 201");
+    }
+
+    @Test
+    void rejectsMalformedJson() throws Exception {
+        try (InputStream in = new ByteArrayInputStream("{".getBytes(StandardCharsets.UTF_8))) {
+            assertThatThrownBy(() -> service.importCatalog(in))
+                    .isInstanceOf(CatalogImportException.class)
+                    .hasMessageContaining("not valid JSON");
+        }
     }
 
     @Test

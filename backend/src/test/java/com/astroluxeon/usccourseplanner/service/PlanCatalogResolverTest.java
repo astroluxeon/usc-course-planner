@@ -33,8 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Fills plans in from the real sample catalog (catalog/catalog.json) on H2. Like
- * CourseDataServiceTest, the catalog tables come from the entities because no migration creates
- * them yet.
+ * CourseDataServiceTest, this focused slice creates its catalog schema from the entities.
  */
 @DataJpaTest(properties = {
         "spring.jpa.hibernate.ddl-auto=create-drop",
