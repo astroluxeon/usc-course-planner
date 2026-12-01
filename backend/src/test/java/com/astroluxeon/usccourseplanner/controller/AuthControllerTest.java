@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.astroluxeon.usccourseplanner.config.SecurityConfig;
+import com.astroluxeon.usccourseplanner.config.WebConfig;
+import com.astroluxeon.usccourseplanner.web.GlobalExceptionHandler;
 import com.astroluxeon.usccourseplanner.dto.auth.LoginRequest;
 import com.astroluxeon.usccourseplanner.dto.auth.RegisterRequest;
 import com.astroluxeon.usccourseplanner.exception.EmailAlreadyRegisteredException;
@@ -34,7 +37,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest(AuthController.class)
-@Import({SecurityConfig.class, SessionLogin.class, CurrentUserService.class})
+@Import({SecurityConfig.class, WebConfig.class, SessionLogin.class, CurrentUserService.class,
+        AuthExceptionHandler.class, GlobalExceptionHandler.class})
 class AuthControllerTest {
 
     private static final UUID USER_ID = UUID.fromString("11111111-2222-3333-4444-555555555555");
@@ -47,6 +51,29 @@ class AuthControllerTest {
 
     @MockitoBean
     private DatabaseUserDetailsService userDetailsService;
+
+    @Test
+    void configuredFrontendCanPreflightLoginWithoutAuthentication() throws Exception {
+        mvc.perform(options("/api/auth/login")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type,x-xsrf-token"))
+                .andExpect(status().isOk())
+                .andExpect(result -> {
+                    assertThat(result.getResponse().getHeader("Access-Control-Allow-Origin"))
+                            .isEqualTo("http://localhost:5173");
+                    assertThat(result.getResponse().getHeader("Access-Control-Allow-Credentials"))
+                            .isEqualTo("true");
+                });
+    }
+
+    @Test
+    void unconfiguredOriginCannotUseCredentialedApi() throws Exception {
+        mvc.perform(options("/api/auth/login")
+                        .header("Origin", "https://untrusted.example")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden());
+    }
 
     private static Authentication signedIn() {
         AuthenticatedUser user = new AuthenticatedUser(USER_ID, "trojan@usc.edu", null);

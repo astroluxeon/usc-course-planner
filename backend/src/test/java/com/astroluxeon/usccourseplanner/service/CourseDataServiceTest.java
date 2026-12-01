@@ -48,8 +48,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CourseDataServiceTest {
 
     /**
-     * Only load the catalog repositories. The other repositories (Plan, User, ...)
-     * point at placeholder classes that aren't entities yet and would fail to load.
+     * Keep this catalog slice focused on the repositories used by the importer.
      */
     @TestConfiguration
     @EnableJpaRepositories(

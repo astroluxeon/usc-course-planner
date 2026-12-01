@@ -3,6 +3,8 @@ package com.astroluxeon.usccourseplanner.controller;
 import com.astroluxeon.usccourseplanner.exception.EmailAlreadyRegisteredException;
 import com.astroluxeon.usccourseplanner.exception.InvalidRegistrationException;
 import java.util.Map;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Error responses for the auth endpoints, in the team's {"error": "..."} shape. */
 @RestControllerAdvice(assignableTypes = AuthController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class AuthExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

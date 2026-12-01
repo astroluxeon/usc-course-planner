@@ -17,7 +17,7 @@ export async function getJson<T>(
 
   if (!contentType.includes('application/json')) {
     throw new Error(
-      'The server did not return JSON. Check that the backend is running with the local profile.',
+      'The server did not return JSON. Check that the backend is running and the API proxy points to its port.',
     )
   }
 
