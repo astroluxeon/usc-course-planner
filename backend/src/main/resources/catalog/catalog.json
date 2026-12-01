@@ -1,0 +1,292 @@
+{
+  "term": "SPRING",
+  "year": 2027,
+  "tags": [
+    {
+      "name": "CS-CORE",
+      "description": "Required lower-division CS core"
+    },
+    {
+      "name": "CS-UPPER",
+      "description": "Upper-division CS requirement"
+    },
+    {
+      "name": "MATH-REQ",
+      "description": "Math requirement for CS majors"
+    },
+    {
+      "name": "GE-WRITING",
+      "description": "Writing requirement"
+    },
+    {
+      "name": "GE-A",
+      "description": "GE Category A: The Arts"
+    }
+  ],
+  "courses": [
+    {
+      "code": "CSCI 103L",
+      "title": "Introduction to Programming",
+      "units": 4,
+      "department": "CSCI",
+      "description": "Fundamental concepts of algorithmic thinking and programming in C++.",
+      "tags": [
+        "CS-CORE"
+      ],
+      "prerequisites": [],
+      "sections": [
+        {
+          "id": 29901,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 120,
+          "meetings": [
+            {
+              "days": [
+                "MON",
+                "WED"
+              ],
+              "start": "10:00",
+              "end": "11:50",
+              "location": "SGM 124"
+            }
+          ]
+        },
+        {
+          "id": 29905,
+          "type": "LAB",
+          "instructor": "TBA",
+          "capacity": 30,
+          "meetings": [
+            {
+              "days": [
+                "FRI"
+              ],
+              "start": "12:00",
+              "end": "13:50",
+              "location": "SAL 126"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "CSCI 104L",
+      "title": "Data Structures and Object Oriented Design",
+      "units": 4,
+      "department": "CSCI",
+      "tags": [
+        "CS-CORE"
+      ],
+      "prerequisites": [
+        "CSCI 103L"
+      ],
+      "sections": [
+        {
+          "id": 29910,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 150,
+          "meetings": [
+            {
+              "days": [
+                "TUE",
+                "THU"
+              ],
+              "start": "12:30",
+              "end": "13:50",
+              "location": "THH 101"
+            }
+          ]
+        },
+        {
+          "id": 29911,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 150,
+          "meetings": [
+            {
+              "days": [
+                "MON",
+                "WED"
+              ],
+              "start": "14:00",
+              "end": "15:20",
+              "location": "THH 101"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "CSCI 170",
+      "title": "Discrete Methods in Computer Science",
+      "units": 4,
+      "department": "CSCI",
+      "tags": [
+        "CS-CORE",
+        "MATH-REQ"
+      ],
+      "prerequisites": [],
+      "sections": [
+        {
+          "id": 29920,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 100,
+          "meetings": [
+            {
+              "days": [
+                "TUE",
+                "THU"
+              ],
+              "start": "09:30",
+              "end": "10:50",
+              "location": "VKC 152"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "CSCI 201",
+      "title": "Principles of Software Development",
+      "units": 4,
+      "department": "CSCI",
+      "tags": [
+        "CS-CORE"
+      ],
+      "prerequisites": [
+        "CSCI 104L"
+      ],
+      "sections": [
+        {
+          "id": 29930,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 120,
+          "meetings": [
+            {
+              "days": [
+                "TUE",
+                "THU"
+              ],
+              "start": "14:00",
+              "end": "15:50",
+              "location": "SGM 101"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "CSCI 270",
+      "title": "Introduction to Algorithms and Theory of Computing",
+      "units": 4,
+      "department": "CSCI",
+      "tags": [
+        "CS-CORE"
+      ],
+      "prerequisites": [
+        "CSCI 104L",
+        "CSCI 170"
+      ],
+      "sections": [
+        {
+          "id": 29940,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 120,
+          "meetings": [
+            {
+              "days": [
+                "MON",
+                "WED"
+              ],
+              "start": "12:00",
+              "end": "13:50",
+              "location": "SLH 100"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "CSCI 310",
+      "title": "Software Engineering",
+      "units": 4,
+      "department": "CSCI",
+      "tags": [
+        "CS-UPPER"
+      ],
+      "prerequisites": [
+        "CSCI 201"
+      ],
+      "sections": [
+        {
+          "id": 29950,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 80,
+          "meetings": [
+            {
+              "days": [
+                "MON",
+                "WED"
+              ],
+              "start": "16:00",
+              "end": "17:50",
+              "location": "OHE 132"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "WRIT 150",
+      "title": "Writing and Critical Reasoning",
+      "units": 4,
+      "department": "WRIT",
+      "tags": [
+        "GE-WRITING"
+      ],
+      "prerequisites": [],
+      "sections": [
+        {
+          "id": 64001,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 19,
+          "meetings": [
+            {
+              "days": [
+                "MON",
+                "WED"
+              ],
+              "start": "08:00",
+              "end": "09:50",
+              "location": "THH 210"
+            }
+          ]
+        },
+        {
+          "id": 64002,
+          "type": "LECTURE",
+          "instructor": "TBA",
+          "capacity": 19,
+          "meetings": [
+            {
+              "days": [
+                "TUE",
+                "THU"
+              ],
+              "start": "11:00",
+              "end": "12:20",
+              "location": "THH 212"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
