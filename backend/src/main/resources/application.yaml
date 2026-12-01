@@ -1,3 +1,13 @@
 spring:
   application:
     name: usccourseplanner
+
+server:
+  servlet:
+    session:
+      timeout: 2h
+      cookie:
+        http-only: true
+        same-site: lax
+        # Set to true when the app is served over HTTPS.
+        secure: false

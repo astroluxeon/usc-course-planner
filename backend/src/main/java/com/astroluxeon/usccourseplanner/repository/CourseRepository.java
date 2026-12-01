@@ -11,14 +11,19 @@ import java.util.List;
 
 public interface CourseRepository extends JpaRepository<Course, String> {
 
-    @EntityGraph(attributePaths = "offeredTerms")
+    // Existing methods used by teammates.
+    List<Course> findByTags_Name(String tagName);
+
+    List<Course> findByDepartment(String department);
+
+    @EntityGraph(attributePaths = "sections")
     @Query("""
         SELECT DISTINCT c
         FROM Course c
         WHERE (
             :query IS NULL
-            OR LOCATE(:query, LOWER(c.courseID)) > 0
-            OR LOCATE(:query, LOWER(c.courseName)) > 0
+            OR LOCATE(:query, LOWER(c.code)) > 0
+            OR LOCATE(:query, LOWER(c.title)) > 0
             OR LOCATE(:query, LOWER(c.description)) > 0
         )
         AND (
@@ -27,9 +32,14 @@ public interface CourseRepository extends JpaRepository<Course, String> {
         )
         AND (
             :term IS NULL
-            OR :term MEMBER OF c.offeredTerms
+            OR EXISTS (
+                SELECT s.id
+                FROM Section s
+                WHERE s.course = c
+                  AND s.term = :term
+            )
         )
-        ORDER BY c.courseID
+        ORDER BY c.code
         """)
     List<Course> search(
         @Param("query") String query,

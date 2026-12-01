@@ -1,66 +1,85 @@
 package com.astroluxeon.usccourseplanner.model;
 
+import com.astroluxeon.usccourseplanner.model.enums.CourseStatus;
+import com.astroluxeon.usccourseplanner.model.enums.RequirementType;
 import com.astroluxeon.usccourseplanner.model.enums.Term;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
+/**
+ * Represents a course and its catalog information, e.g. "CSCI 201".
+ * The course code is the primary key (CourseRepository uses String IDs).
+ */
 @Entity
 @Table(name = "courses")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Course {
 
+    /** Department + number with one space, uppercase, e.g. "CSCI 201" or "CSCI 103L". */
     @Id
-    @Column(name = "course_id", length = 16)
-    private String courseID;
+    @Column(length = 20)
+    private String code;
 
-    @Column(name = "course_name", nullable = false, length = 255)
-    private String courseName;
+    @Column(nullable = false, length = 200)
+    private String title;
 
-    @Column(name = "department", nullable = false, length = 8)
+    @Column(nullable = false)
+    private int units;
+
+    @Column(length = 10)
     private String department;
 
-    @Column(name = "units", nullable = false, precision = 3, scale = 1)
-    private BigDecimal units;
-
-    @Column(name = "description", columnDefinition = "TEXT")
+    @Column(columnDefinition = "TEXT")
     private String description;
 
-    @ElementCollection
-    @CollectionTable(
-        name = "course_terms",
-        joinColumns = @JoinColumn(name = "course_id")
-    )
-    @Enumerated(EnumType.STRING)
-    @Column(name = "term", nullable = false)
-    private Set<Term> offeredTerms = new HashSet<>();
+    /** Labels used to match courses to requirements, e.g. "CS-CORE", "GE-A". */
+    @ManyToMany
+    @JoinTable(name = "course_tags",
+            joinColumns = @JoinColumn(name = "course_code"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private Set<Tag> tags = new HashSet<>();
 
-    protected Course() {
-        // Required by JPA.
+    /** Courses that must be completed before this one. */
+    @ManyToMany
+    @JoinTable(name = "course_prerequisites",
+            joinColumns = @JoinColumn(name = "course_code"),
+            inverseJoinColumns = @JoinColumn(name = "prerequisite_code"))
+    private Set<Course> prerequisites = new HashSet<>();
+
+    @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Section> sections = new ArrayList<>();
+
+    /** Optional planning metadata; per-student progress is stored in RecordCourse. */
+    @Transient
+    private CourseStatus courseStatus;
+
+    @Transient
+    private List<RequirementType> requirementTypes = new ArrayList<>();
+
+    /** Optional planning hint; persisted offerings are represented by sections. */
+    @Transient
+    private List<Term> offeredTerms = new ArrayList<>();
+
+    public Course(String code) {
+        this.code = code;
     }
 
-    public String getCourseID() {
-        return courseID;
+    public void addSection(Section section) {
+        sections.add(section);
+        section.setCourse(this);
     }
 
-    public String getCourseName() {
-        return courseName;
-    }
-
-    public String getDepartment() {
-        return department;
-    }
-
-    public BigDecimal getUnits() {
-        return units;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public Set<Term> getOfferedTerms() {
-        return offeredTerms;
+    /** Removing a section from its course deletes it (orphanRemoval). */
+    public void removeSection(Section section) {
+        sections.remove(section);
     }
 }
