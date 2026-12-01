@@ -339,7 +339,11 @@ function ReportResults({
                       {' '}
                       <abbr
                         className="stars-truncated"
-                        title="STARS shortens long titles to fit its column. This course isn't in the catalog yet, so we couldn't look up the full name."
+                        title={
+                          course.titleSource === 'CATALOG_TRUNCATED'
+                            ? "USC's own course data stores titles in a 60-character field, and this one fills it, so the end may be missing at their end too."
+                            : "STARS shortens long titles to fit its column. This course isn't in the catalog yet, so we couldn't look up the full name."
+                        }
                       >
                         (shortened)
                       </abbr>

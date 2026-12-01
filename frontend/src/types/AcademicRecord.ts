@@ -9,6 +9,12 @@ import type { CourseStatus, Term } from './enums'
 export type TitleSource =
   /** Full title, looked up in the course catalog by code. */
   | 'CATALOG'
+  /**
+   * Found in the catalog, but the catalog's own title fills USC's 60-character
+   * title field, so USC may have cut it upstream. Shown with the same hint as a
+   * STARS-shortened title, because it still cannot be proven complete.
+   */
+  | 'CATALOG_TRUNCATED'
   /** Comfortably short, so STARS printed it whole. */
   | 'STARS'
   /**
@@ -93,7 +99,7 @@ export interface StarsReport {
   warnings: string[]
 }
 
-/** True when STARS may have cut characters off the end of this course's title. */
+/** True when the title shown for this course may be missing characters off the end. */
 export function titleMayBeTruncated(course: StarsCourse): boolean {
-  return course.titleSource === 'STARS_TRUNCATED'
+  return course.titleSource === 'STARS_TRUNCATED' || course.titleSource === 'CATALOG_TRUNCATED'
 }

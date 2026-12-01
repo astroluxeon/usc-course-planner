@@ -200,6 +200,33 @@ class STARSReportParserTest {
         assertThat(ee364.titleMayBeTruncated()).isTrue();
     }
 
+    /**
+     * USC's own title field is 60 characters wide, so a catalog title that fills it
+     * may already be cut at their end. Showing it as a correction would be a lie.
+     */
+    @Test
+    void flagsCatalogTitlesThatFillUscsOwnTitleField() throws IOException {
+        String uscCapped = "Probability and Statistics for Engineers and Computer Scient";
+        assertThat(uscCapped).hasSize(STARSReportParser.USC_TITLE_WIDTH);
+
+        StarsReport report = new STARSReportParser(code -> "EE 364".equals(code) ? uscCapped : null)
+                .parse(fixture());
+        StarsReport.Course ee364 = course(report, "EE 364");
+
+        assertThat(ee364.title()).isEqualTo(uscCapped);
+        assertThat(ee364.titleSource()).isEqualTo(StarsReport.TitleSource.CATALOG_TRUNCATED);
+        assertThat(ee364.titleMayBeTruncated()).isTrue();
+        assertThat(report.warnings())
+                .anySatisfy(w -> assertThat(w).contains("60-character title field"));
+    }
+
+    /** A catalog title comfortably short of USC's cap is trustworthy. */
+    @Test
+    void treatsShortCatalogTitlesAsComplete() throws IOException {
+        assertThat(course(parse(), "CSCI 201").titleSource())
+                .isEqualTo(StarsReport.TitleSource.CATALOG);
+    }
+
     @Test
     void leavesShortTitlesAlone() throws IOException {
         StarsReport.Course psyc = course(parse(), "PSYC 100L");

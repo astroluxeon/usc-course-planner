@@ -71,6 +71,23 @@ The course code survives intact, so the fix is to look the code up in the course
 
 One edge: a title cut at the width whose 30th character was a space comes through at 28 characters, which is indistinguishable from a genuinely 28-character title. Those are left unflagged rather than marking every title of that length as suspect.
 
+### USC truncates too
+
+The catalog can only be as complete as USC's own data, and **USC stores course titles in a fixed-width 60-character field**. Their API returns `EE 364` as `Probability and Statistics for Engineers and Computer Scient`, and some titles arrive space-padded to the full width. Nothing downstream can recover the missing end, so a catalog title that is exactly 60 characters long gets `CATALOG_TRUNCATED` rather than `CATALOG`, and the UI marks it shortened. A title that fills the field is shown because it beats the STARS text, not because it is known to be whole.
+
+Course titles also change between years. `PHYS 151` was "Fundamentals of Physics I: Mechanics and Thermodynamics" in Fall 2025 and "Fundamentals of Physics I: Mechanics, Oscillations and Waves" in Spring 2027. A `Course` row stores one title, so a student's older coursework shows the course's current name. Fixing that properly would need a term dimension on `Course`.
+
+## Building the catalog
+
+`backend/tools/build-catalog.mjs` generates a term's catalog file from USC's Schedule of Classes API, which is what makes title completion work for real reports rather than the handful of courses in the sample file.
+
+```
+node backend/tools/build-catalog.mjs 20271
+node backend/tools/build-catalog.mjs 20263 --no-sections -o /tmp/fall.json
+```
+
+It walks every school and program for the term, writes courses, units, departments, GE tags, prerequisites and sections in the format above, and prints a summary including how many titles hit USC's 60-character cap. Prerequisites come back from USC without their suffix (`CSCI 103` for `CSCI 103L`), so the script repoints them at the real course codes; without that, almost every course would import as an unknown-prerequisite warning. Only terms USC currently publishes will work, which is usually the next two or three.
+
 ## Validation
 
 The upload is rejected outright, with a message for the student, when the file is empty, isn't a PDF, is password protected, is damaged, has no text layer, has far too many pages, or has none of the markers a STARS report has.

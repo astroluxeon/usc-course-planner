@@ -63,6 +63,12 @@ public class STARSReportParser {
     /** STARS cuts the title column at this many characters. */
     public static final int STARS_TITLE_WIDTH = 29;
 
+    /**
+     * USC's own course title field is this wide, so a catalog title of exactly this
+     * length may already have been cut upstream and cannot be trusted as complete.
+     */
+    public static final int USC_TITLE_WIDTH = 60;
+
     /** Markers that tell us this really is a STARS report. */
     private static final List<String> REQUIRED_MARKERS = List.of("STARS", "PERTINENT DATA");
 
@@ -498,6 +504,7 @@ public class STARSReportParser {
         List<StarsReport.Course> out = new ArrayList<>(courses.size());
         int restored = 0;
         int stillShort = 0;
+        int cappedByUsc = 0;
 
         for (StarsReport.Course course : courses) {
             String full = null;
@@ -508,9 +515,14 @@ public class STARSReportParser {
             if (full != null && !full.isBlank()) {
                 // After a lookup we know for certain whether STARS had shortened it:
                 // the catalog title simply differs from what the report printed.
-                if (!full.trim().equals(course.title())) restored++;
-                out.add(new StarsReport.Course(course.code(), course.rawCode(), full.trim(),
-                        StarsReport.TitleSource.CATALOG, course.units(), course.grade(), course.flag(),
+                String catalogTitle = full.trim();
+                if (!catalogTitle.equals(course.title())) restored++;
+                StarsReport.TitleSource source = catalogTitle.length() >= USC_TITLE_WIDTH
+                        ? StarsReport.TitleSource.CATALOG_TRUNCATED
+                        : StarsReport.TitleSource.CATALOG;
+                if (source == StarsReport.TitleSource.CATALOG_TRUNCATED) cappedByUsc++;
+                out.add(new StarsReport.Course(course.code(), course.rawCode(), catalogTitle,
+                        source, course.units(), course.grade(), course.flag(),
                         course.status(), course.term(), course.year(), course.termCode(),
                         course.suffixes(), course.uscCourse()));
             } else {
@@ -524,6 +536,11 @@ public class STARSReportParser {
                     ? "1 course title was shortened by STARS and has been restored from the course catalog."
                     : restored + " course titles were shortened by STARS and have been restored"
                       + " from the course catalog.");
+        }
+        if (cappedByUsc > 0) {
+            warnings.add(cappedByUsc + (cappedByUsc == 1 ? " course title fills" : " course titles fill")
+                    + " USC's own 60-character title field, so the end may be missing from"
+                    + " their course data too. Nothing downstream can recover it.");
         }
         if (stillShort > 0) {
             warnings.add(stillShort + (stillShort == 1 ? " course title may be" : " course titles may be")
