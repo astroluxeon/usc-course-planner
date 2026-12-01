@@ -64,8 +64,9 @@ public class AuthController {
     }
 
     /**
-     * Sets the XSRF-TOKEN cookie and returns the same token. Call once before the first POST
-     * if the frontend has not made any other request yet.
+     * Sets the raw XSRF-TOKEN cookie and returns a masked token in the response body.
+     * The SPA must copy the cookie value into X-XSRF-TOKEN, not the masked body token.
+     * Call once before the first POST if the frontend has not made any other request yet.
      */
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken token) {

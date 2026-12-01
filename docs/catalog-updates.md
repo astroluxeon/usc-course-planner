@@ -35,14 +35,17 @@ Tables: `courses`, `tags`, `course_tags`, `course_prerequisites`, `sections`, `m
 
 ## Turning on catalog loading
 
-In `application.properties`:
+Loading is on by default in `application.yaml` (turn it off with `CATALOG_LOAD_ON_STARTUP=false`):
 
-```properties
-catalog.load-on-startup=true
-# comma-separated, one file per term, loaded in order
-catalog.files=classpath:catalog/catalog.json
-spring.jpa.hibernate.ddl-auto=update
+```yaml
+catalog:
+  load-on-startup: true
+  # comma-separated, one file per term, loaded in order
+  files: classpath:catalog/catalog.json
 ```
+
+The tables themselves are created by the Flyway migration, not by Hibernate
+(`ddl-auto=validate`). See [database.md](database.md).
 
 On startup the app imports each listed file and logs a summary, for example `4 courses created, 3 updated, 12 sections upserted, 1 removed`. Any warnings get logged as well. You can leave loading on, because re-importing an unchanged file doesn't change anything.
 

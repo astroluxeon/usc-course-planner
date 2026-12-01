@@ -1,10 +1,13 @@
 # Academic progress and prerequisites
 
 This feature consumes an `AcademicRecord` after STARS parsing and works with the
-catalog models and JSON loader from PR #4. STARS parsing, controllers, academic
-record persistence, and plan generation remain separate work. `AcademicRecord`,
-`RecordCourse`, and `Requirement` are domain objects, not JPA entities; the catalog
-`Course`, `Section`, `MeetingTime`, and `Tag` classes are JPA entities.
+catalog models and JSON loader from PR #4. STARS parsing, controllers, and plan
+generation remain separate work. `AcademicRecord`, `RecordCourse`, and
+`Requirement` are JPA entities from PR #5, with their domain constructors,
+validation, and read-only collection access preserved. Set the record's owner
+with `setUserId(userId)` before saving through `AcademicRecordRepository`.
+The catalog `Course`, `Section`, `MeetingTime`, and `Tag` classes are also JPA entities.
+See [database setup](../docs/database.md) for migrations and connection settings.
 
 ## Parser contract
 
@@ -29,6 +32,9 @@ record persistence, and plan generation remain separate work. `AcademicRecord`,
   before a planner can fulfill them.
 - All collections are copied and exposed read-only. To change progress, replace
   the course/requirement collections; filtering never mutates the parsed report.
+  On re-upload, an existing course keeps its database row and receives the new
+  status and metadata. Removed courses and requirements are deleted through
+  orphan removal. Access lazy relationships inside a transaction.
 
 ## Catalog and planner contract
 
@@ -108,8 +114,7 @@ candidate sets alone do not certify degree completion.
 
 ## Verification
 
-Run the focused domain/service tests independently of the unfinished application's
-database configuration:
+Run the focused domain/service tests with the test H2 database:
 
 ```powershell
 cd backend
@@ -123,10 +128,11 @@ loading, updates, orphan removal, invalid JSON, and imported prerequisite
 relationships feeding academic progress filtering, including the default
 in-progress policy and its explicit opt-out.
 
-The full suite ran 29 tests; only the existing `contextLoads` test errored because
-placeholder repositories include non-entity domain classes (`Requirement` was
-reported as "Not a managed type"). No production database, repository scanning,
-or application startup configuration was changed.
+The full suite also boots the merged application, runs the Flyway migrations on
+H2, validates the entity mappings, and imports the startup catalog. The previous
+`Requirement` "Not a managed type" startup error is resolved by the JPA models.
+Run `.\mvnw.cmd test` for the full suite; the MySQL-specific tests require the
+disposable test database settings described in [database setup](../docs/database.md).
 
 The catalog loader and its test use Jackson 3 packages and the Spring Boot 4
 `DataJpaTest` package, consistent with the project's Spring Boot dependency.
