@@ -12,16 +12,16 @@ import com.astroluxeon.usccourseplanner.repository.TagRepository;
 import com.astroluxeon.usccourseplanner.service.catalog.CatalogFile;
 import com.astroluxeon.usccourseplanner.service.catalog.CatalogImportException;
 import com.astroluxeon.usccourseplanner.service.catalog.ImportResult;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.InputStream;
 import java.time.DayOfWeek;
@@ -33,7 +33,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Runs against an in-memory H2 database (test scope only), no MySQL needed. */
-@DataJpaTest
+@DataJpaTest(properties = {
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false"
+})
 class CourseDataServiceTest {
 
     /**
