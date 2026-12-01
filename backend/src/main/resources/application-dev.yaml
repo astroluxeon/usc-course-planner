@@ -1,0 +1,9 @@
+# Local development profile: run with --spring.profiles.active=dev
+# (IntelliJ: Run configuration > Active profiles: dev).
+#
+# Adds the sample users, preferences, academic records and plans from
+# db/dev/R__dev_seed_data.sql on top of the normal migrations.
+# Never enable this profile on the deployed server.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
