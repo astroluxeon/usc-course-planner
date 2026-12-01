@@ -39,3 +39,13 @@ app:
   cors:
     # Vite dev server. Add deployed frontend origins here rather than in code.
     allowed-origins: http://localhost:5173,http://127.0.0.1:5173
+
+server:
+  servlet:
+    session:
+      timeout: 2h
+      cookie:
+        http-only: true
+        same-site: lax
+        # Set to true when the app is served over HTTPS.
+        secure: false
