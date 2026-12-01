@@ -16,7 +16,7 @@ import com.astroluxeon.usccourseplanner.service.catalog.CatalogFile.SectionEntry
 import com.astroluxeon.usccourseplanner.service.catalog.CatalogFile.TagEntry;
 import com.astroluxeon.usccourseplanner.service.catalog.CatalogImportException;
 import com.astroluxeon.usccourseplanner.service.catalog.ImportResult;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -72,7 +72,7 @@ public class CourseDataService {
         CatalogFile file;
         try {
             file = objectMapper.readValue(json, CatalogFile.class);
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new CatalogImportException("Catalog file is not valid JSON: " + e.getMessage(), e);
         }
         return importCatalog(file);
