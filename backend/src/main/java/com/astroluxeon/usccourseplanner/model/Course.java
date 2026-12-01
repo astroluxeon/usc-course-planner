@@ -1,6 +1,12 @@
 package com.astroluxeon.usccourseplanner.model;
 
+import com.astroluxeon.usccourseplanner.model.enums.CourseStatus;
+import com.astroluxeon.usccourseplanner.model.enums.RequirementType;
+import com.astroluxeon.usccourseplanner.model.enums.Term;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -13,6 +19,9 @@ import java.util.Set;
  */
 @Entity
 @Table(name = "courses")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Course {
 
     /** Department + number with one space, uppercase, e.g. "CSCI 201" or "CSCI 103L". */
@@ -49,7 +58,16 @@ public class Course {
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Section> sections = new ArrayList<>();
 
-    protected Course() {}
+    /** Optional planning metadata; per-student progress is stored in RecordCourse. */
+    @Transient
+    private CourseStatus courseStatus;
+
+    @Transient
+    private List<RequirementType> requirementTypes = new ArrayList<>();
+
+    /** Optional planning hint; persisted offerings are represented by sections. */
+    @Transient
+    private List<Term> offeredTerms = new ArrayList<>();
 
     public Course(String code) {
         this.code = code;
@@ -64,17 +82,4 @@ public class Course {
     public void removeSection(Section section) {
         sections.remove(section);
     }
-
-    public String getCode() { return code; }
-    public String getTitle() { return title; }
-    public void setTitle(String title) { this.title = title; }
-    public int getUnits() { return units; }
-    public void setUnits(int units) { this.units = units; }
-    public String getDepartment() { return department; }
-    public void setDepartment(String department) { this.department = department; }
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
-    public Set<Tag> getTags() { return tags; }
-    public Set<Course> getPrerequisites() { return prerequisites; }
-    public List<Section> getSections() { return sections; }
 }
