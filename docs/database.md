@@ -4,9 +4,20 @@ MySQL 8 (8.0.16 or newer, for CHECK constraints). The schema is created by **Fly
 `backend/src/main/resources/db/migration`. Hibernate runs with `ddl-auto=validate`: it checks
 that the entities match the tables and fails startup if they don't, but it never changes tables.
 
+| Migration | Tables | Owner |
+|---|---|---|
+| `V1__create_users_table.sql` | `users` | Person 2 (auth) |
+| `V2__create_preferences_tables.sql` | `preferences`, `preference_days_off`, `preference_unavailable_times`, `preference_courses` | Person 8 (preferences) |
+| `V3__create_catalog_academic_and_plan_tables.sql` | the other 12 tables | Person 1 (database) |
+
+**Every migration must run on MySQL and on H2.** The tests run the same migrations on an in-memory H2
+database. So: no `ENGINE=`/`CHARSET=`, no `INDEX` inside `CREATE TABLE` (use a separate
+`CREATE INDEX`), no `FULLTEXT`, no `ON UPDATE CURRENT_TIMESTAMP`. `ENUM`, `CHECK`, `AUTO_INCREMENT` and
+`TIMESTAMP(6)` work on both.
+
 | What | Where |
 |---|---|
-| Schema migration | `backend/src/main/resources/db/migration/V1__create_tables.sql` |
+| Schema migrations | `backend/src/main/resources/db/migration/V1__...`, `V2__...`, `V3__...` |
 | Dev seed data | `backend/src/main/resources/db/dev/R__dev_seed_data.sql` (only with the `dev` profile) |
 | Config | `backend/src/main/resources/application.yaml`, `application-dev.yaml` |
 | Entities | `backend/src/main/java/.../model/` |
@@ -21,7 +32,6 @@ erDiagram
     preferences ||--o{ preference_days_off : "days off"
     preferences ||--o{ preference_unavailable_times : "busy blocks"
     preferences ||--o{ preference_courses : "include/exclude"
-    courses ||--o{ preference_courses : ""
     users ||--o| academic_records : has
     academic_records ||--o{ record_courses : "STARS courses"
     academic_records ||--o{ requirements : "remaining"
@@ -41,15 +51,15 @@ erDiagram
         CHAR36 id PK
         VARCHAR email UK
         VARCHAR password_hash
-        DATETIME created_at
+        TIMESTAMP created_at
     }
     preferences {
         CHAR36 user_id PK,FK
-        INT min_units "8-22, NULL = not set"
-        INT max_units "8-22, >= min"
+        DECIMAL min_units "NULL = not set"
+        DECIMAL max_units ">= min"
         TIME preferred_time_start
         TIME preferred_time_end
-        DATETIME updated_at
+        TIMESTAMP updated_at
     }
     preference_days_off {
         CHAR36 user_id PK,FK
@@ -63,15 +73,15 @@ erDiagram
     }
     preference_courses {
         CHAR36 user_id PK,FK
-        VARCHAR course_code PK,FK
-        ENUM preference "INCLUDE / EXCLUDE"
+        VARCHAR course_id PK "not a FK"
+        ENUM preference "PREFERRED / EXCLUDED"
     }
     academic_records {
         BIGINT id PK
         CHAR36 user_id UK,FK
         VARCHAR major
         VARCHAR minor
-        DATETIME updated_at
+        TIMESTAMP updated_at
     }
     record_courses {
         BIGINT record_id PK,FK
@@ -100,8 +110,8 @@ erDiagram
         VARCHAR name
         ENUM term
         INT term_year
-        DATETIME created_at
-        DATETIME updated_at
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
     }
     plan_sections {
         BIGINT plan_id PK,FK
@@ -153,11 +163,11 @@ into <https://mermaid.live>.
 
 | Group | Table | Entity | Main user |
 |---|---|---|---|
-| User data | `users` | `User` (auth PR) | Person 2 |
-| | `preferences` + `preference_days_off`, `preference_unavailable_times`, `preference_courses` | `Preferences` (+ `UnavailableTime`) | Person 8 |
+| User data | `users` | `User` (from the auth PR) | Person 2 |
+| | `preferences` + `preference_days_off`, `preference_unavailable_times`, `preference_courses` | `Preferences` (+ `UnavailableTime`), from Person 8's branch | Person 8 |
 | | `plans`, `plan_sections` | `Plan` | Persons 6, 8 |
-| Academic record | `academic_records`, `record_courses` | `AcademicRecord`, `RecordCourse` | Persons 3, 5 |
-| | `requirements`, `requirement_options` | `Requirement` | Persons 3, 5, 6 |
+| Academic record | `academic_records`, `record_courses` | `AcademicRecord`, `RecordCourse` (Person 5's API + JPA mapping) | Persons 3, 5 |
+| | `requirements`, `requirement_options` | `Requirement` (Person 5's API + JPA mapping) | Persons 3, 5, 6 |
 | Catalog | `courses`, `tags`, `course_tags`, `course_prerequisites`, `sections`, `meeting_times` | `Course`, `Tag`, `Section`, `MeetingTime` | Persons 4, 7 |
 
 ## Design decisions
@@ -166,13 +176,19 @@ into <https://mermaid.live>.
   `currentUserService.requireUserId()` and queries with it (`planRepository.findByIdAndUserId(id, userId)`),
   so students can only reach their own rows. The foreign key to `users.id` still exists in MySQL, and
   deleting a user deletes everything they own (`ON DELETE CASCADE`).
+- **Academic records work with and without the database.** `AcademicRecord`, `RecordCourse` and
+  `Requirement` keep the API Person 5's services use (`getRequired()`, `getCourseId()`,
+  `setCourses(...)`, read-only lists). To save one, call `record.setUserId(userId)` and
+  `academicRecordRepository.save(record)`. On a re-upload, `setCourses` keeps the row of a course that
+  is still there and updates its status, so the same `(record_id, course_code)` key is never deleted
+  and re-inserted in one flush.
 - **UUIDs are stored as `CHAR(36)`.** `hibernate.type.preferred_uuid_jdbc_type=CHAR` is set in
   `application.yaml`, so a plain `UUID` field maps correctly without extra annotations.
 - **Terms are `term` + `term_year`** (`SPRING`, `2027`), the same as `Section`, instead of a numeric
   code. USC's code (`20271`) is `year * 10 + {SPRING: 1, SUMMER: 2, FALL: 3}` if you need it for the
   Schedule of Classes API.
-- **Course codes in STARS data are not foreign keys** (`record_courses.course_code`,
-  `requirement_options.course_code`). STARS reports list transfer and older courses that aren't in our
+- **Course codes in STARS data and preferences are not foreign keys** (`record_courses.course_code`,
+  `requirement_options.course_code`, `preference_courses.course_id`). STARS reports list transfer and older courses that aren't in our
   catalog, and the parser must still be able to save them. Use `LEFT JOIN courses` or
   `courseRepository.findById(code)`.
 - **Requirement categories come from tags.** The old `course_requirement_types` table is gone; a
@@ -221,7 +237,7 @@ cd backend
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-On first start you'll see Flyway apply `V1` and `R__dev_seed_data`, then the catalog loader's summary.
+On first start you'll see Flyway apply `V1`, `V2`, `V3` and `R__dev_seed_data`, then the catalog loader's summary.
 Check with `SHOW TABLES;` (17 tables plus `flyway_schema_history`). You can log in as
 `alice.trojan@usc.edu` / `Password123!`.
 
@@ -229,7 +245,9 @@ Check with `SHOW TABLES;` (17 tables plus `flyway_schema_history`). You can log 
 
 1. **Never edit a migration that's already on `master`.** Flyway stores a checksum and will refuse to
    start if an applied file changes.
-2. Add `V2__short_description.sql` (then `V3__...`) with the `ALTER TABLE` / `CREATE TABLE`.
+2. Add the next number, e.g. `V4__short_description.sql`, with the `ALTER TABLE` / `CREATE TABLE`.
+   Keep it H2-compatible (see the top of this file). If two branches both add `V4`, the second one
+   to merge renumbers to `V5`.
 3. Update the entity to match.
 4. Run `./mvnw test`, and the MySQL tests below, before opening the PR.
 5. Tag Person 1 on the PR, and update the ER diagram in this file.
@@ -243,11 +261,11 @@ If your local database gets into a bad state during development, drop and recrea
 
 | Test | Database | What it checks |
 |---|---|---|
-| `db/EntityPersistenceTest` | H2 (in memory) | Entities save and load: preferences update, plan with two sections, removing one section, requirement with two alternatives, academic record statuses, cascades |
-| `db/MySqlSchemaTest` | Real MySQL, **skipped unless `TEST_MYSQL_URL` is set** | The actual V1 + seed scripts: tables, constraints, seed data, rollback, rerunning migrations |
+| `db/EntityPersistenceTest` | H2 (in memory) | Entities save and load: preferences update, plan with two sections, removing one section, requirement with two alternatives, academic record statuses, STARS re-upload |
+| `db/MySqlSchemaTest` | Real MySQL, **skipped unless `TEST_MYSQL_URL` is set** | The actual V1-V3 + seed scripts: tables, constraints, seed data, rollback, rerunning migrations |
 | `db/MySqlEntityMappingTest` | Real MySQL, same switch | Hibernate `validate` against the migrated schema, plus a save/load round trip |
 | `web/GlobalExceptionHandlerTest` | none | Error format and status codes |
-| `model/DomainRulesTest` | none | Unit defaults (12/18), 8-22 range, time order, plan names |
+| `model/DomainRulesTest` | none | Validation on `Plan`, `Requirement`, `AcademicRecord`, `RecordCourse` |
 
 Run the MySQL tests against the **test** database. They wipe it (`flyway clean`) first, and refuse to
 run unless the database name contains `test`:
@@ -261,7 +279,7 @@ TEST_MYSQL_USER=planner TEST_MYSQL_PASSWORD=planner \
 
 (Windows PowerShell: `$env:TEST_MYSQL_URL='...'; $env:TEST_MYSQL_USER='planner'; $env:TEST_MYSQL_PASSWORD='planner'; ./mvnw test "-Dtest=MySql*"`)
 
-To check by hand instead, run `V1__create_tables.sql`, then `R__dev_seed_data.sql`, then
+To check by hand instead, run `V1`, `V2`, `V3`, then `R__dev_seed_data.sql`, then
 `src/test/resources/db/schema_checks.sql` in MySQL Workbench on an empty database. Each check prints
 the expected and actual result.
 
@@ -274,7 +292,7 @@ the expected and actual result.
 | Insert a duplicate primary key or username | `MySqlSchemaTest.duplicateEmailIsRejectedAndExistingUserIsUnchanged`, `duplicatePrimaryKeysAreRejected`, `emailUniquenessIgnoresCase`; manual B1-B2 |
 | Insert NULL into a required NOT NULL field | `MySqlSchemaTest.requiredFieldsRejectNull`; manual B3 |
 | Insert a section with a nonexistent course ID | `MySqlSchemaTest.sectionWithUnknownCourseIsRejected`, `otherForeignKeysRejectMissingParents`; manual B4 |
-| Save minUnits 12 / maxUnits 18, then update max to 20 | `EntityPersistenceTest.preferencesUpdateMaxUnits_otherUsersUnchanged`; `MySqlSchemaTest.updatingOneUsersUnitsLeavesOtherUsersAlone` |
+| Save minUnits 12 / maxUnits 18, then update max to 20 | `EntityPersistenceTest.preferencesUpdateMaxUnits_otherUsersUnchanged`; `MySqlSchemaTest.updatingOneUsersUnitsLeavesOtherUsersAlone`; Person 8's `PreferencesPersistenceTest` |
 | Save a plan with two sections, reconnect, retrieve | `EntityPersistenceTest.planWithTwoSectionsIsSavedAndRetrieved`; `MySqlEntityMappingTest.entitiesWriteToMySql` |
 | Remove one section from a saved plan | `EntityPersistenceTest.removingOneSectionOnlyRemovesThatLink`; `MySqlSchemaTest.removingASectionFromAPlanOnlyRemovesTheLink` |
 | Store and retrieve one requirement with two alternatives | `EntityPersistenceTest.requirementWithTwoAlternativeCourses`; `MySqlSchemaTest.seedDataIsPresentWithItsRelationships` |

@@ -5,21 +5,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -96,21 +93,9 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void unexpectedExceptionIs500WithoutDetails() {
-        ResponseEntity<ApiError> response = handler.handleUnexpected(new NullPointerException("secret internal detail"));
-        assertError(response, 500, "Something went wrong on the server");
-    }
-
-    @Test
     void oversizedUploadIs413() {
         assertError(handler.handleUploadTooLarge(new MaxUploadSizeExceededException(10 * 1024 * 1024)),
                 413, "File is too large");
-    }
-
-    @Test
-    void springClientErrorsKeepTheirStatus() {
-        var ex = new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON));
-        assertError(handler.handleUnexpected(ex), 415, "Unsupported Media Type");
     }
 
     @Test

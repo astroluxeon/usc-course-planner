@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Black-box tests of the real schema (V1__create_tables.sql) and seed data
+ * Black-box tests of the real schema (migrations V1-V3) and seed data
  * (R__dev_seed_data.sql) on MySQL 8. Testing Plan: "Database and Shared Setup".
  *
  * Skipped unless TEST_MYSQL_URL is set (see docs/database.md). The database is wiped
@@ -72,7 +72,7 @@ class MySqlSchemaTest {
     // ---- Schema ----
 
     @Test
-    void schemaScriptCreatesExactlyTheDesignedTables() throws SQLException {
+    void migrationsCreateExactlyTheDesignedTables() throws SQLException {
         List<String> tables = strings("""
                 SELECT table_name FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'""");
@@ -96,7 +96,6 @@ class MySqlSchemaTest {
                 "plan_sections.plan_id -> plans.id",
                 "plan_sections.section_id -> sections.id",
                 "plans.user_id -> users.id",
-                "preference_courses.course_code -> courses.code",
                 "preference_courses.user_id -> preferences.user_id",
                 "preference_days_off.user_id -> preferences.user_id",
                 "preference_unavailable_times.user_id -> preferences.user_id",
@@ -106,7 +105,7 @@ class MySqlSchemaTest {
                 "requirements.record_id -> academic_records.id",
                 "requirements.tag_id -> tags.id",
                 "sections.course_code -> courses.code");
-        assertThat(fks).hasSize(19);
+        assertThat(fks).hasSize(18);
     }
 
     // ---- Seed data ----
@@ -146,7 +145,7 @@ class MySqlSchemaTest {
                 .containsExactly("CSCI 103L=COMPLETED", "CSCI 104L=INPROGRESS", "CSCI 170=COMPLETED", "MATH 126=TRANSFERRED");
 
         assertThat(strings("SELECT CONCAT(IFNULL(min_units, 'null'), '-', max_units) FROM preferences WHERE user_id = '%s'".formatted(BOB)))
-                .containsExactly("null-16");
+                .containsExactly("null-16.0");
     }
 
     @Test
@@ -220,7 +219,6 @@ class MySqlSchemaTest {
         assertRejected(FK_PARENT_MISSING, "INSERT INTO plans (user_id, name, term, term_year) VALUES ('99999999-9999-4999-8999-999999999999', 'x', 'SPRING', 2027)");
         assertRejected(FK_PARENT_MISSING, "INSERT INTO plan_sections (plan_id, section_id) SELECT id, 99999 FROM plans LIMIT 1");
         assertRejected(FK_PARENT_MISSING, "INSERT INTO course_prerequisites (course_code, prerequisite_code) VALUES ('CSCI 201', 'FAKE 101')");
-        assertRejected(FK_PARENT_MISSING, "INSERT INTO preference_courses (user_id, course_code, preference) VALUES ('%s', 'FAKE 101', 'EXCLUDE')".formatted(ALICE));
     }
 
     @Test
@@ -238,8 +236,6 @@ class MySqlSchemaTest {
         assertRejected(CHECK_FAILED, "INSERT INTO courses (code, title, units) VALUES ('CSCI 998', 'Too big', 9)");
         assertRejected(CHECK_FAILED, "INSERT INTO course_prerequisites (course_code, prerequisite_code) VALUES ('CSCI 201', 'CSCI 201')");
         assertRejected(CHECK_FAILED, "UPDATE preferences SET min_units = 20, max_units = 12 WHERE user_id = '%s'".formatted(ALICE));
-        assertRejected(CHECK_FAILED, "UPDATE preferences SET max_units = 23 WHERE user_id = '%s'".formatted(ALICE));
-        assertRejected(CHECK_FAILED, "UPDATE preferences SET min_units = 7 WHERE user_id = '%s'".formatted(ALICE));
         assertRejected(CHECK_FAILED, "UPDATE preferences SET preferred_time_end = '09:00' WHERE user_id = '%s'".formatted(ALICE));
         assertRejected(CHECK_FAILED, "UPDATE requirements SET courses_needed = 0 LIMIT 1");
     }
@@ -258,9 +254,9 @@ class MySqlSchemaTest {
         exec("UPDATE preferences SET max_units = 20 WHERE user_id = '%s'".formatted(ALICE));
 
         assertThat(strings("SELECT CONCAT(min_units, '-', max_units) FROM preferences WHERE user_id = '%s'".formatted(ALICE)))
-                .containsExactly("12-20");
+                .containsExactly("12.0-20.0");
         assertThat(strings("SELECT CONCAT(IFNULL(min_units, 'null'), '-', max_units) FROM preferences WHERE user_id = '%s'".formatted(BOB)))
-                .containsExactly("null-16");
+                .containsExactly("null-16.0");
     }
 
     @Test

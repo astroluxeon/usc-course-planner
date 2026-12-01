@@ -8,16 +8,26 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Represents a student's major, minor, the courses on their STARS report, and
- * their remaining requirements. One record per user (user_id is unique).
+ * Student progress and unmet requirements populated by the STARS parser.
  *
- * On a new STARS upload, call clearParsedData() and add the new courses and
- * requirements; orphanRemoval deletes the old rows in the same transaction.
+ * Works as a plain object (Person 5's AcademicProgressService / PrerequisiteService)
+ * and as a database entity: one row in academic_records per user. To save it, set the
+ * owner with setUserId(...) and call academicRecordRepository.save(record).
+ *
+ * getCourses() and getRequired() are read-only; replace them with setCourses / setRequired.
  */
 @Entity
 @Table(name = "academic_records")
@@ -45,50 +55,135 @@ public class AcademicRecord {
     private List<RecordCourse> courses = new ArrayList<>();
 
     @OneToMany(mappedBy = "record", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
     private List<Requirement> requirements = new ArrayList<>();
 
-    protected AcademicRecord() {}
+    public AcademicRecord() {
+    }
 
     public AcademicRecord(UUID userId) {
-        if (userId == null) throw new IllegalArgumentException("userId is required");
+        setUserId(userId);
+    }
+
+    public AcademicRecord(String major, String minor, Collection<RecordCourse> courses,
+                          Collection<Requirement> required) {
+        this.major = major;
+        this.minor = minor;
+        setCourses(courses);
+        setRequired(required);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    /** The account that owns this record. Required before saving; can't be changed afterwards. */
+    public void setUserId(UUID userId) {
+        Objects.requireNonNull(userId, "userId");
+        if (this.userId != null && !this.userId.equals(userId)) {
+            throw new IllegalStateException("This academic record already belongs to another user");
+        }
         this.userId = userId;
     }
 
-    /** Adds a course from the STARS report. The code is stored as given, e.g. "CSCI 201". */
-    public RecordCourse addCourse(String courseCode, CourseStatus status) {
-        RecordCourse course = new RecordCourse(this, courseCode, status);
-        courses.add(course);
-        return course;
+    public String getMajor() {
+        return major;
     }
 
-    public Requirement addRequirement(Requirement requirement) {
-        requirements.add(requirement);
-        requirement.setRecord(this);
-        return requirement;
+    public void setMajor(String major) {
+        this.major = major;
     }
 
-    /** Removes all courses and requirements, e.g. before saving a newly parsed STARS report. */
-    public void clearParsedData() {
+    public String getMinor() {
+        return minor;
+    }
+
+    public void setMinor(String minor) {
+        this.minor = minor;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /** Read-only view. */
+    public List<RecordCourse> getCourses() {
+        return Collections.unmodifiableList(courses);
+    }
+
+    /**
+     * The parser supplies one effective status per canonical catalog course ID.
+     * Replaces every course. A course that was already saved keeps its row and gets the
+     * new status, so re-uploading STARS doesn't delete and re-insert the same key.
+     */
+    public void setCourses(Collection<RecordCourse> newCourses) {
+        List<RecordCourse> snapshot = List.copyOf(Objects.requireNonNull(newCourses, "courses"));
+        Set<String> ids = new HashSet<>();
+        for (RecordCourse course : snapshot) {
+            if (!ids.add(course.getCourseId())) {
+                throw new IllegalArgumentException("Duplicate record course: " + course.getCourseId());
+            }
+        }
+        Map<String, RecordCourse> existing = new HashMap<>();
+        for (RecordCourse course : courses) {
+            existing.put(course.getCourseId(), course);
+        }
         courses.clear();
+        for (RecordCourse course : snapshot) {
+            RecordCourse saved = existing.get(course.getCourseId());
+            if (saved != null && saved != course) {
+                saved.copyFrom(course);
+                courses.add(saved);
+            } else {
+                course.attachTo(this);
+                courses.add(course);
+            }
+        }
+    }
+
+    /** Read-only view, in the order the parser supplied them. */
+    public List<Requirement> getRequired() {
+        return Collections.unmodifiableList(requirements);
+    }
+
+    public void setRequired(Collection<Requirement> required) {
+        List<Requirement> snapshot = List.copyOf(Objects.requireNonNull(required, "required"));
         requirements.clear();
+        for (Requirement requirement : snapshot) {
+            requirement.setRecord(this);
+            requirements.add(requirement);
+        }
     }
 
-    public Optional<RecordCourse> findCourse(String courseCode) {
-        return courses.stream().filter(c -> c.getCourseCode().equals(courseCode)).findFirst();
+    public Set<String> getCompletedCourseIds() {
+        return courseIdsWithStatus(CourseStatus.COMPLETED);
     }
 
-    /** True only for COMPLETED or TRANSFERRED courses; in-progress courses don't count yet. */
-    public boolean hasCompleted(String courseCode) {
-        return findCourse(courseCode).map(c -> c.getStatus() != CourseStatus.INPROGRESS).orElse(false);
+    public Set<String> getInProgressCourseIds() {
+        return courseIdsWithStatus(CourseStatus.INPROGRESS);
     }
 
-    public Long getId() { return id; }
-    public UUID getUserId() { return userId; }
-    public String getMajor() { return major; }
-    public void setMajor(String major) { this.major = major; }
-    public String getMinor() { return minor; }
-    public void setMinor(String minor) { this.minor = minor; }
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public List<RecordCourse> getCourses() { return courses; }
-    public List<Requirement> getRequirements() { return requirements; }
+    public Set<String> getTransferredCourseIds() {
+        return courseIdsWithStatus(CourseStatus.TRANSFERRED);
+    }
+
+    public Optional<RecordCourse> findCourse(String courseId) {
+        return courses.stream().filter(c -> c.getCourseId().equals(courseId)).findFirst();
+    }
+
+    /** True for COMPLETED or TRANSFERRED courses; in-progress courses don't count yet. */
+    public boolean hasCompleted(String courseId) {
+        return findCourse(courseId).map(c -> c.getCourseStatus() != CourseStatus.INPROGRESS).orElse(false);
+    }
+
+    private Set<String> courseIdsWithStatus(CourseStatus status) {
+        return courses.stream()
+                .filter(course -> course.getCourseStatus() == status)
+                .map(RecordCourse::getCourseId)
+                .collect(Collectors.toUnmodifiableSet());
+    }
 }

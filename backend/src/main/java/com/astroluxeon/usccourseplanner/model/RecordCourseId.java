@@ -14,27 +14,33 @@ public class RecordCourseId implements Serializable {
     private Long recordId;
 
     @Column(name = "course_code", length = 20)
-    private String courseCode;
+    private String courseId;
 
-    protected RecordCourseId() {}
-
-    public RecordCourseId(Long recordId, String courseCode) {
-        this.recordId = recordId;
-        this.courseCode = courseCode;
+    protected RecordCourseId() {
     }
 
-    public Long getRecordId() { return recordId; }
-    public String getCourseCode() { return courseCode; }
+    public RecordCourseId(Long recordId, String courseId) {
+        this.recordId = recordId;
+        this.courseId = courseId;
+    }
+
+    public Long getRecordId() {
+        return recordId;
+    }
+
+    public String getCourseId() {
+        return courseId;
+    }
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof RecordCourseId other)) return false;
-        return Objects.equals(recordId, other.recordId) && Objects.equals(courseCode, other.courseCode);
+        return Objects.equals(recordId, other.recordId) && Objects.equals(courseId, other.courseId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(recordId, courseCode);
+        return Objects.hash(recordId, courseId);
     }
 }

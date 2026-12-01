@@ -3,6 +3,7 @@ package com.astroluxeon.usccourseplanner.db;
 import com.astroluxeon.usccourseplanner.model.AcademicRecord;
 import com.astroluxeon.usccourseplanner.model.Plan;
 import com.astroluxeon.usccourseplanner.model.Preferences;
+import com.astroluxeon.usccourseplanner.model.RecordCourse;
 import com.astroluxeon.usccourseplanner.model.Requirement;
 import com.astroluxeon.usccourseplanner.model.Section;
 import com.astroluxeon.usccourseplanner.model.enums.CourseStatus;
@@ -14,7 +15,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -59,16 +62,16 @@ class MySqlEntityMappingTest {
     void entitiesReadTheSeedData() {
         inRolledBackTransaction(s -> {
             Preferences alice = s.find(Preferences.class, ALICE);
-            assertThat(alice.getMinUnits()).isEqualTo(12);
+            assertThat(alice.getMinUnits()).isEqualByComparingTo("12");
             assertThat(alice.getDaysOff()).containsExactly(DayOfWeek.FRIDAY);
             assertThat(alice.getUnavailableTimes()).hasSize(1);
-            assertThat(alice.getCoursePreferences()).hasSize(2);
+            assertThat(alice.getCourses()).hasSize(2);
 
             AcademicRecord record = s.createQuery("select r from AcademicRecord r where r.userId = :u", AcademicRecord.class)
                     .setParameter("u", ALICE).getSingleResult();
             assertThat(record.getCourses()).hasSize(4);
             assertThat(record.hasCompleted("CSCI 104L")).isFalse();
-            assertThat(record.getRequirements()).extracting(Requirement::getDescription)
+            assertThat(record.getRequired()).extracting(Requirement::getDescription)
                     .contains("Choose one: CSCI 270 or CSCI 310");
 
             List<Plan> plans = s.createQuery("select p from Plan p where p.userId = :u order by p.name", Plan.class)
@@ -86,10 +89,11 @@ class MySqlEntityMappingTest {
             s.persist(plan);
 
             Preferences bob = s.find(Preferences.class, BOB);
-            bob.setUnitLimits(12, 20);
+            bob.replace(BigDecimal.valueOf(12), BigDecimal.valueOf(20), List.of(), List.of(),
+                    null, null, List.of(), List.of(), Instant.now());
 
             AcademicRecord record = new AcademicRecord(BOB);
-            record.addCourse("CSCI 103L", CourseStatus.INPROGRESS);
+            record.setCourses(List.of(new RecordCourse("CSCI 103L", CourseStatus.INPROGRESS)));
             s.persist(record);
 
             s.flush();
@@ -97,7 +101,7 @@ class MySqlEntityMappingTest {
 
             Plan saved = s.find(Plan.class, plan.getId());
             assertThat(saved.getSections()).extracting(Section::getId).containsExactly(29930);
-            assertThat(s.find(Preferences.class, BOB).getMaxUnits()).isEqualTo(20);
+            assertThat(s.find(Preferences.class, BOB).getMaxUnits()).isEqualByComparingTo("20");
             assertThat(s.find(AcademicRecord.class, record.getId()).getCourses()).hasSize(1);
         });
     }

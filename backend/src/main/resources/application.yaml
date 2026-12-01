@@ -9,6 +9,12 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:planner}
     password: ${SPRING_DATASOURCE_PASSWORD:planner}
 
+  servlet:
+    multipart:
+      # A printed STARS report is a few hundred KB; 10 MB is generous headroom.
+      max-file-size: 10MB
+      max-request-size: 12MB
+
   # Flyway owns the schema (src/main/resources/db/migration).
   # Hibernate only checks that the entities match it; it never changes tables.
   flyway:
@@ -28,3 +34,8 @@ spring:
 catalog:
   load-on-startup: ${CATALOG_LOAD_ON_STARTUP:true}
   files: classpath:catalog/catalog.json
+
+app:
+  cors:
+    # Vite dev server. Add deployed frontend origins here rather than in code.
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173

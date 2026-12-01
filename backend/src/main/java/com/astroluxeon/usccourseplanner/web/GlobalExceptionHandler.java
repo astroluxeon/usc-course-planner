@@ -10,7 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -35,6 +34,10 @@ import java.util.stream.Collectors;
  * A controller's own @ExceptionHandler still wins over this class.
  * Spring Security exceptions are re-thrown so the security filter chain
  * produces the 401/403 responses (auth PR).
+ *
+ * There is deliberately no catch-all @ExceptionHandler(Exception.class): it would
+ * override feature-specific advice such as PreferencesExceptionHandler and turn their
+ * 400s into 500s. Unexpected errors fall through to Spring Boot's default 500 response.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -89,7 +92,7 @@ public class GlobalExceptionHandler {
         return badRequest(ex.getParameterName() + " is required");
     }
 
-    /** Domain validation, e.g. Preferences.setUnitLimits(23, null). */
+    /** Domain validation, e.g. new Requirement(type, "Core", 0, options). */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiError> handleIllegalArgument(IllegalArgumentException ex) {
         return badRequest(ex.getMessage() != null ? ex.getMessage() : "Request is invalid");
@@ -136,23 +139,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
     public void rethrowSecurityException(RuntimeException ex) {
         throw ex;
-    }
-
-    /**
-     * Anything else. Spring MVC's own client errors (415 wrong content type, 406, ...)
-     * keep their status; everything else is a bug: log it, don't leak details.
-     */
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
-        if (ex instanceof ErrorResponse errorResponse && errorResponse.getStatusCode().is4xxClientError()) {
-            HttpStatusCode status = errorResponse.getStatusCode();
-            HttpStatus known = HttpStatus.resolve(status.value());
-            return ResponseEntity.status(status)
-                    .body(ApiError.of(known != null ? known.getReasonPhrase() : "Request failed"));
-        }
-        log.error("Unhandled exception", ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiError.of("Something went wrong on the server"));
     }
 
     private static ResponseEntity<ApiError> badRequest(String message) {

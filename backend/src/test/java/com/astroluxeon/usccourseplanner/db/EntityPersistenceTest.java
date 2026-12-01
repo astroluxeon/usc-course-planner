@@ -11,10 +11,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,7 @@ class EntityPersistenceTest {
 
     static final UUID ALICE = UUID.fromString("11111111-1111-4111-8111-111111111111");
     static final UUID BOB = UUID.fromString("22222222-2222-4222-8222-222222222222");
+    static final Instant NOW = Instant.parse("2027-01-10T18:30:00Z");
 
     SessionFactory db;
 
@@ -62,57 +64,58 @@ class EntityPersistenceTest {
         db.close();
     }
 
-    // ---- Preferences ----
+    // ---- Preferences (entity from Person 8's branch) ----
+
+    private static void save(Preferences p, int min, int max, Instant now) {
+        p.replace(BigDecimal.valueOf(min), BigDecimal.valueOf(max), List.of(), List.of(),
+                null, null, List.of(), List.of(), now);
+    }
 
     @Test
     void preferencesUpdateMaxUnits_otherUsersUnchanged() {
         db.inTransaction(s -> {
             Preferences alice = new Preferences(ALICE);
-            alice.setUnitLimits(12, 18);
+            save(alice, 12, 18, NOW);
             s.persist(alice);
             Preferences bob = new Preferences(BOB);
-            bob.setUnitLimits(12, 16);
+            save(bob, 12, 16, NOW);
             s.persist(bob);
         });
 
-        db.inTransaction(s -> s.find(Preferences.class, ALICE).setUnitLimits(12, 20));
+        db.inTransaction(s -> save(s.find(Preferences.class, ALICE), 12, 20, NOW.plusSeconds(60)));
 
         db.inTransaction(s -> {
             Preferences alice = s.find(Preferences.class, ALICE);
-            assertThat(alice.getMinUnits()).isEqualTo(12);
-            assertThat(alice.getMaxUnits()).isEqualTo(20);
-            assertThat(alice.getUpdatedAt()).isNotNull();
+            assertThat(alice.getMinUnits()).isEqualByComparingTo("12");
+            assertThat(alice.getMaxUnits()).isEqualByComparingTo("20");
+            assertThat(alice.getUpdatedAt()).isEqualTo(NOW.plusSeconds(60));
 
             Preferences bob = s.find(Preferences.class, BOB);
-            assertThat(bob.getMinUnits()).isEqualTo(12);
-            assertThat(bob.getMaxUnits()).isEqualTo(16);
+            assertThat(bob.getMinUnits()).isEqualByComparingTo("12");
+            assertThat(bob.getMaxUnits()).isEqualByComparingTo("16");
         });
     }
 
     @Test
     void preferencesStoreDaysOffUnavailableTimesAndCourseChoices() {
+        UnavailableTime tuesdayLunch = new UnavailableTime(DayOfWeek.TUESDAY, LocalTime.of(12, 0), LocalTime.of(13, 0));
         db.inTransaction(s -> {
             Preferences p = new Preferences(ALICE);
-            p.setPreferredTimes(LocalTime.of(10, 0), LocalTime.of(17, 0));
-            p.setDaysOff(Set.of(DayOfWeek.FRIDAY));
-            p.getUnavailableTimes().add(new UnavailableTime(DayOfWeek.TUESDAY, LocalTime.of(12, 0), LocalTime.of(13, 0)));
-            p.getCoursePreferences().put("CSCI 270", CoursePreference.INCLUDE);
-            p.getCoursePreferences().put("CSCI 310", CoursePreference.EXCLUDE);
+            p.replace(null, null, List.of(DayOfWeek.FRIDAY), List.of(tuesdayLunch),
+                    LocalTime.of(10, 0), LocalTime.of(17, 0),
+                    List.of("CSCI 270"), List.of("CSCI 310"), NOW);
             s.persist(p);
         });
 
         db.inTransaction(s -> {
             Preferences p = s.find(Preferences.class, ALICE);
             assertThat(p.getMinUnits()).isNull();
-            assertThat(p.effectiveMinUnits()).isEqualTo(12);
-            assertThat(p.effectiveMaxUnits()).isEqualTo(18);
             assertThat(p.getPreferredTimeStart()).isEqualTo(LocalTime.of(10, 0));
             assertThat(p.getDaysOff()).containsExactly(DayOfWeek.FRIDAY);
-            assertThat(p.getUnavailableTimes()).containsExactly(
-                    new UnavailableTime(DayOfWeek.TUESDAY, LocalTime.of(12, 0), LocalTime.of(13, 0)));
-            assertThat(p.getCoursePreferences())
-                    .containsEntry("CSCI 270", CoursePreference.INCLUDE)
-                    .containsEntry("CSCI 310", CoursePreference.EXCLUDE)
+            assertThat(p.getUnavailableTimes()).containsExactly(tuesdayLunch);
+            assertThat(p.getCourses())
+                    .containsEntry("CSCI 270", CoursePreference.PREFERRED)
+                    .containsEntry("CSCI 310", CoursePreference.EXCLUDED)
                     .hasSize(2);
         });
     }
@@ -184,14 +187,14 @@ class EntityPersistenceTest {
         });
     }
 
-    // ---- Academic records and requirements ----
+    // ---- Academic records and requirements (API from Person 5's branch) ----
 
     @Test
     void requirementWithTwoAlternativeCourses() {
         db.inTransaction(s -> {
             AcademicRecord record = new AcademicRecord(ALICE);
-            record.addRequirement(new Requirement(RequirementType.MAJOR, "Choose one: CSCI 270 or CSCI 310", 1)
-                    .withOptions(List.of("CSCI 270", "CSCI 310")));
+            record.setRequired(List.of(new Requirement(RequirementType.MAJOR,
+                    "Choose one: CSCI 270 or CSCI 310", 1, List.of("CSCI 270", "CSCI 310"))));
             s.persist(record);
         });
 
@@ -201,7 +204,7 @@ class EntityPersistenceTest {
                     .setParameter("user", ALICE).getResultList();
             assertThat(requirements).hasSize(1);
             Requirement r = requirements.get(0);
-            assertThat(r.getType()).isEqualTo(RequirementType.MAJOR);
+            assertThat(r.getRequirementType()).isEqualTo(RequirementType.MAJOR);
             assertThat(r.getCoursesNeeded()).isEqualTo(1);
             assertThat(r.getCourseOptions()).containsExactlyInAnyOrder("CSCI 270", "CSCI 310");
         });
@@ -211,10 +214,10 @@ class EntityPersistenceTest {
     void requirementCanMatchCoursesByTag() {
         db.inTransaction(s -> {
             Tag writing = s.createQuery("select t from Tag t where t.name = 'GE-WRITING'", Tag.class).getSingleResult();
-            AcademicRecord record = new AcademicRecord(ALICE);
-            Requirement ge = new Requirement(RequirementType.GE, "Lower-division writing", 1);
+            Requirement ge = new Requirement(RequirementType.GE, "Lower-division writing", 1, List.of());
             ge.setTag(writing);
-            record.addRequirement(ge);
+            AcademicRecord record = new AcademicRecord(ALICE);
+            record.setRequired(List.of(ge));
             s.persist(record);
         });
 
@@ -231,12 +234,14 @@ class EntityPersistenceTest {
     @Test
     void academicRecordKeepsEachCourseStatus() {
         Long recordId = db.fromTransaction(s -> {
-            AcademicRecord record = new AcademicRecord(ALICE);
-            record.setMajor("Computer Science (BS)");
-            record.addCourse("CSCI 103L", CourseStatus.COMPLETED).setTaken(Term.FALL, 2025);
-            record.addCourse("CSCI 104L", CourseStatus.INPROGRESS);
+            RecordCourse c103 = new RecordCourse("CSCI 103L", CourseStatus.COMPLETED);
+            c103.setTaken(Term.FALL, 2025);
             // Not in the catalog: transfer credit must still be saved.
-            record.addCourse("MATH 126", CourseStatus.TRANSFERRED).setUnits(4);
+            RecordCourse math = new RecordCourse("MATH 126", CourseStatus.TRANSFERRED);
+            math.setUnits(4);
+            AcademicRecord record = new AcademicRecord("Computer Science (BS)", null,
+                    List.of(c103, new RecordCourse("CSCI 104L", CourseStatus.INPROGRESS), math), List.of());
+            record.setUserId(ALICE);
             s.persist(record);
             return record.getId();
         });
@@ -244,47 +249,49 @@ class EntityPersistenceTest {
         db.inTransaction(s -> {
             AcademicRecord record = s.find(AcademicRecord.class, recordId);
             assertThat(record.getMajor()).isEqualTo("Computer Science (BS)");
-            assertThat(record.getCourses()).extracting(RecordCourse::getCourseCode, RecordCourse::getStatus)
+            assertThat(record.getCourses()).extracting(RecordCourse::getCourseId, RecordCourse::getCourseStatus)
                     .containsExactlyInAnyOrder(
                             org.assertj.core.groups.Tuple.tuple("CSCI 103L", CourseStatus.COMPLETED),
                             org.assertj.core.groups.Tuple.tuple("CSCI 104L", CourseStatus.INPROGRESS),
                             org.assertj.core.groups.Tuple.tuple("MATH 126", CourseStatus.TRANSFERRED));
-            assertThat(record.hasCompleted("CSCI 103L")).isTrue();
-            assertThat(record.hasCompleted("MATH 126")).isTrue();
+            assertThat(record.getCompletedCourseIds()).containsExactly("CSCI 103L");
+            assertThat(record.getInProgressCourseIds()).containsExactly("CSCI 104L");
+            assertThat(record.hasCompleted("MATH 126")).as("transfer credit counts").isTrue();
             assertThat(record.hasCompleted("CSCI 104L")).as("in progress is not completed").isFalse();
-            assertThat(record.hasCompleted("CSCI 201")).isFalse();
             assertThat(record.findCourse("CSCI 103L").orElseThrow().getTerm()).isEqualTo(Term.FALL);
 
             // The composite key was filled in from the parent record.
-            RecordCourse found = s.find(RecordCourse.class, new RecordCourseId(recordId, "CSCI 104L"));
-            assertThat(found).isNotNull();
+            assertThat(s.find(RecordCourse.class, new RecordCourseId(recordId, "CSCI 104L"))).isNotNull();
         });
     }
 
     @Test
-    void replacingParsedDataDeletesOldRows() {
+    void reuploadReplacesCoursesAndRequirements() {
         Long recordId = db.fromTransaction(s -> {
             AcademicRecord record = new AcademicRecord(ALICE);
-            record.addCourse("CSCI 103L", CourseStatus.INPROGRESS);
-            record.addRequirement(new Requirement(RequirementType.MAJOR, "CSCI 104L", 1).withOptions(List.of("CSCI 104L")));
+            record.setCourses(List.of(new RecordCourse("CSCI 103L", CourseStatus.INPROGRESS),
+                    new RecordCourse("CSCI 170", CourseStatus.INPROGRESS)));
+            record.setRequired(List.of(new Requirement(RequirementType.MAJOR, "CSCI 104L", 1, List.of("CSCI 104L"))));
             s.persist(record);
             return record.getId();
         });
 
-        // A new STARS upload: same record row, new contents.
+        // A new STARS upload in one step: CSCI 103L is now completed (same key, so its
+        // row is updated, not deleted and re-inserted), CSCI 170 is gone, CSCI 104L is new.
         db.inTransaction(s -> {
             AcademicRecord record = s.find(AcademicRecord.class, recordId);
-            record.clearParsedData();
-            s.flush();
-            record.addCourse("CSCI 103L", CourseStatus.COMPLETED);
+            record.setCourses(List.of(new RecordCourse("CSCI 103L", CourseStatus.COMPLETED),
+                    new RecordCourse("CSCI 104L", CourseStatus.INPROGRESS)));
+            record.setRequired(List.of());
         });
 
         db.inTransaction(s -> {
-            assertThat(count(s, "select count(*) from record_courses")).isEqualTo(1);
+            assertThat(count(s, "select count(*) from record_courses")).isEqualTo(2);
             assertThat(count(s, "select count(*) from requirements")).isZero();
             assertThat(count(s, "select count(*) from requirement_options")).isZero();
-            assertThat(s.find(AcademicRecord.class, recordId).getCourses().get(0).getStatus())
-                    .isEqualTo(CourseStatus.COMPLETED);
+            AcademicRecord record = s.find(AcademicRecord.class, recordId);
+            assertThat(record.getCompletedCourseIds()).containsExactly("CSCI 103L");
+            assertThat(record.getInProgressCourseIds()).containsExactly("CSCI 104L");
         });
     }
 

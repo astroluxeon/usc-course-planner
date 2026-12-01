@@ -1,6 +1,6 @@
 -- Development seed data. NOT a schema migration.
 --
--- Loaded only with the `dev` Spring profile (application-dev.yaml), or run it
+-- Needs V1-V3. Loaded only with the `dev` Spring profile (application-dev.yaml), or run it
 -- by hand in MySQL Workbench after the schema exists. It is a Flyway
 -- *repeatable* migration (R__): Flyway re-runs it whenever this file changes,
 -- so every statement is safe to run more than once.
@@ -196,11 +196,11 @@ INSERT INTO preference_days_off (user_id, day_of_week)
     VALUES ('11111111-1111-4111-8111-111111111111', 'FRIDAY');
 INSERT INTO preference_unavailable_times (user_id, day_of_week, start_time, end_time)
     VALUES ('11111111-1111-4111-8111-111111111111', 'TUESDAY', '12:00:00', '13:00:00');
-INSERT INTO preference_courses (user_id, course_code, preference) VALUES
-    ('11111111-1111-4111-8111-111111111111', 'CSCI 270', 'INCLUDE'),
-    ('11111111-1111-4111-8111-111111111111', 'CSCI 310', 'EXCLUDE');
+INSERT INTO preference_courses (user_id, course_id, preference) VALUES
+    ('11111111-1111-4111-8111-111111111111', 'CSCI 270', 'PREFERRED'),
+    ('11111111-1111-4111-8111-111111111111', 'CSCI 310', 'EXCLUDED');
 
--- Bob: only a max (min stays NULL = "not set", treated as 12 by the planner).
+-- Bob: only a max (min stays NULL = "not set"; PreferencesNormalizer fills in the default).
 INSERT INTO preferences (user_id, max_units)
     VALUES ('22222222-2222-4222-8222-222222222222', 16);
 

@@ -37,13 +37,13 @@ and handle errors one way. If your feature needs an exception, raise it in the g
 | 404 Not Found | The ID doesn't exist | error |
 | 409 Conflict | Duplicate (email taken) or a database constraint failed | error |
 | 413 Payload Too Large | STARS file over the size limit | error |
-| 500 Internal Server Error | A bug; details go to the server log, not the client | error |
+| 500 Internal Server Error | A bug; details go to the server log, not the client | Spring Boot's default body |
 
 An empty search result is `200` with `[]`, not `404`.
 
 ## Error format
 
-Every error, from every endpoint, has exactly this body:
+Every 4xx error, from every endpoint, has exactly this body:
 
 ```json
 { "error": "minUnits must be between 8 and 22, got 23" }
@@ -62,7 +62,12 @@ Every error, from every endpoint, has exactly this body:
 | `@Valid` failure on a request body | 400 listing each field |
 | Unknown enum in a query/path parameter | 400 `{"error": "term must be one of FALL, SPRING, SUMMER"}` |
 | Database unique/foreign key violation | 409 `{"error": "Request conflicts with existing data"}` |
-| Anything else | 500 `{"error": "Something went wrong on the server"}` |
+| STARS file over 10 MB | 413 `{"error": "File is too large"}` |
+
+There's no catch-all handler on purpose. A feature can add its own `@RestControllerAdvice(assignableTypes = ...)`
+for its own exceptions, like `PreferencesExceptionHandler`, and a global `Exception` handler would take
+those over. Truly unexpected errors get Spring Boot's default 500 response. If your advice must win over
+the global one for the same exception type, put `@Order(Ordered.HIGHEST_PRECEDENCE)` on it.
 
 The Java type is `web.ApiError` (`ApiError.of("message")`) if you need to build one yourself.
 
@@ -77,8 +82,8 @@ The Java type is `web.ApiError` (`ApiError.of("message")`) if you need to build 
 | Day of week | Java `DayOfWeek` names | `"MONDAY"` … `"SUNDAY"` |
 | Time of day | 24-hour `HH:mm` | `"14:00"` |
 | Timestamp | ISO-8601, UTC | `"2027-01-10T18:30:00"` |
-| Units | integer | `4` |
-| Enums | exactly the Java names | `SectionType`: `LECTURE`, `DISCUSSION`, `LAB`, `QUIZ`; `CourseStatus`: `COMPLETED`, `INPROGRESS`, `TRANSFERRED`; `RequirementType`: `GE`, `MAJOR`, `MINOR`, `ELECTIVE`; `CoursePreference`: `INCLUDE`, `EXCLUDE` |
+| Units | course units are integers; preference limits are decimals | `4`, `12.0` |
+| Enums | exactly the Java names | `SectionType`: `LECTURE`, `DISCUSSION`, `LAB`, `QUIZ`; `CourseStatus`: `COMPLETED`, `INPROGRESS`, `TRANSFERRED`; `RequirementType`: `GE`, `MAJOR`, `MINOR`, `ELECTIVE`; `CoursePreference`: `PREFERRED`, `EXCLUDED` |
 
 These match `frontend/src/types/enums.ts`. Add `CoursePreference` there when the preferences page needs it.
 

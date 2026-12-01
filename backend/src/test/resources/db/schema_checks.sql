@@ -2,10 +2,13 @@
 -- The same checks run automatically in MySqlSchemaTest when TEST_MYSQL_URL is set.
 --
 -- How to use, on an EMPTY test database:
---   1. Run backend/src/main/resources/db/migration/V1__create_tables.sql
+--   1. Run, in order, from backend/src/main/resources/db/migration/:
+--        V1__create_users_table.sql, V2__create_preferences_tables.sql,
+--        V3__create_catalog_academic_and_plan_tables.sql
 --   2. Run backend/src/main/resources/db/dev/R__dev_seed_data.sql
 --   3. Run PART A of this file. Every row should say PASS.
---   4. Run each PART B statement one at a time. Each one must FAIL with the error shown.
+--   4. Run each PART B statement one at a time (Ctrl+Enter). Each one must FAIL with the error shown.
+--   5. Run PART C one statement at a time.
 
 -- =====================================================================
 -- PART A: read-only checks
@@ -17,7 +20,7 @@ FROM (
       FROM information_schema.tables
      WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'
     UNION ALL
-    SELECT 'foreign keys', '19', CAST(COUNT(*) AS CHAR)
+    SELECT 'foreign keys', '18', CAST(COUNT(*) AS CHAR)
       FROM information_schema.key_column_usage
      WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL
     UNION ALL SELECT 'seed users', '2', CAST(COUNT(*) AS CHAR) FROM users
@@ -45,7 +48,7 @@ FROM (
       FROM record_courses rc JOIN academic_records ar ON ar.id = rc.record_id
      WHERE ar.user_id = '11111111-1111-4111-8111-111111111111' AND rc.status = 'INPROGRESS'
     UNION ALL
-    SELECT 'bob units (min-max)', 'null-16',
+    SELECT 'bob units (min-max)', 'null-16.0',
            CONCAT(IFNULL(min_units, 'null'), '-', max_units)
       FROM preferences WHERE user_id = '22222222-2222-4222-8222-222222222222'
 ) AS checks;
@@ -73,7 +76,7 @@ VALUES (99999, 'FAKE 101', 'SPRING', 2027, 'LECTURE');
 INSERT INTO meeting_times (section_id, day_of_week, start_time, end_time)
 VALUES (29930, 'FRIDAY', '11:00', '10:00');
 
--- B6. min_units greater than max_units -> Error 3819 ck_preferences_unit_order
+-- B6. min_units greater than max_units -> Error 3819 chk_preferences_units
 UPDATE preferences SET min_units = 20, max_units = 12
 WHERE user_id = '11111111-1111-4111-8111-111111111111';
 
@@ -86,7 +89,7 @@ DELETE FROM courses WHERE code = 'CSCI 201';
 
 
 -- =====================================================================
--- PART C: transaction rollback (run the whole block)
+-- PART C: transaction rollback (run one statement at a time; the third one fails)
 -- =====================================================================
 START TRANSACTION;
 INSERT INTO plans (user_id, name, term, term_year)
