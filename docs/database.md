@@ -4,6 +4,11 @@ MySQL 8 (8.0.16 or newer, for CHECK constraints). The schema is created by **Fly
 `backend/src/main/resources/db/migration`. Hibernate runs with `ddl-auto=validate`: it checks
 that the entities match the tables and fails startup if they don't, but it never changes tables.
 
+Local class and preference times use Hibernate's `hibernate.type.java_time_use_direct_jdbc=true`.
+This stores Java `LocalTime` values directly as SQL `TIME`, so a 09:00-17:00 preference
+keeps those clock times even when the JVM timezone differs from the UTC JDBC setting.
+Instant timestamps continue to use UTC. No schema change is needed for this binding setting.
+
 | Migration | Tables | Owner |
 |---|---|---|
 | `V1__create_users_table.sql` | `users` | Person 2 (auth) |

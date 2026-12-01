@@ -1,6 +1,7 @@
 # USC Course Planner Frontend
 
-React and TypeScript application scaffolded with Vite. React Router connects the placeholder screens.
+React and TypeScript application with scheduling preferences and a plan calendar with
+conflicts and course alternatives. Other feature screens are still being connected.
 
 ## Run locally
 
@@ -8,6 +9,14 @@ React and TypeScript application scaffolded with Vite. React Router connects the
 npm install
 npm run dev
 ```
+
+Start the backend on port 8080 with the shared database configuration; the optional
+`dev` profile loads sample accounts and plans. Vite proxies `/api` to the backend,
+so session and CSRF cookies use the frontend's host for both `localhost` and `127.0.0.1`.
+An optional `VITE_API_BASE_URL` overrides the API base for deployments.
+If port 8080 is occupied, set the backend's `SERVER_PORT` to another port and
+set `API_PROXY_TARGET` in Vite's terminal to its URL before running `npm run dev`.
+See [database setup](../docs/database.md) for datasource environment variables.
 
 ```sh
 npm run build
@@ -57,4 +66,9 @@ frontend/
 | `/plans/:planId` | Generated or saved schedule calendar |
 | Other URLs | Page not found |
 
-The application currently renders headings and navigation. Feature components return `null`; API modules, hooks, context, utilities, and domain types are placeholders. There are no backend requests or authentication guards yet. The enum type unions match the backend. Define request and response types when implementing the corresponding backend endpoints.
+The preferences form reads, saves, and resets the signed-in student's preferences.
+Guests keep preferences in sessionStorage for the current tab. Plan checks require a
+signed-in session and CSRF token. `/plans/sample` shows the labeled sample plan until
+plan generation supplies a plan in sessionStorage under `plan:<planId>`; alternative
+swaps trigger another conflict check. Login/registration UI and saved-plan loading
+remain separate integration work. The backend authentication API is available.
