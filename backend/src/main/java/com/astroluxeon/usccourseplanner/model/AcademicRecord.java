@@ -51,6 +51,11 @@ public class AcademicRecord {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /** Parsed upload, including attempts and requirement wording the planner cannot model. No PDF or USC ID. */
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "stars_report", columnDefinition = "LONGTEXT")
+    private String starsReport;
+
     @OneToMany(mappedBy = "record", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RecordCourse> courses = new ArrayList<>();
 
@@ -108,6 +113,14 @@ public class AcademicRecord {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getStarsReport() {
+        return starsReport;
+    }
+
+    public void setStarsReport(String starsReport) {
+        this.starsReport = starsReport;
     }
 
     /** Read-only view. */

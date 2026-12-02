@@ -8,15 +8,14 @@ import com.astroluxeon.usccourseplanner.repository.CourseRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Handles an uploaded STARS report: checks the file, pulls the text out of the PDF,
  * parses it, and fills in the course titles STARS truncated.
  *
- * This endpoint returns the parse result without writing it to the database.
- * AcademicRecord and RecordCourse are JPA entities; mapping attempts and unmet
- * requirements into the per-user record remains separate integration work.
+ * A successful upload replaces the signed-in user's saved report and academic record.
  */
 @Service
 public class StarsReportService {
@@ -27,9 +26,13 @@ public class StarsReportService {
     public static final long MAX_UPLOAD_BYTES = 10L * 1024 * 1024;
 
     private final CourseRepository courses;
+    private final CurrentUserService currentUser;
+    private final AcademicRecordService records;
 
-    public StarsReportService(CourseRepository courses) {
+    public StarsReportService(CourseRepository courses, CurrentUserService currentUser, AcademicRecordService records) {
         this.courses = courses;
+        this.currentUser = currentUser;
+        this.records = records;
     }
 
     /**
@@ -38,8 +41,8 @@ public class StarsReportService {
      * @return the parsed report, with catalog titles where the catalog has the course
      * @throws StarsParseException if the file can't be read as a STARS report
      */
-    @Transactional(readOnly = true)
     public StarsReport parseUpload(byte[] bytes, String originalName) {
+        UUID userId = currentUser.requireUserId();
         if (bytes == null || bytes.length == 0) {
             throw new StarsParseException("That file was empty. Choose the STARS PDF and try again.");
         }
@@ -54,7 +57,11 @@ public class StarsReportService {
         log.info("Parsed STARS upload {} ({} bytes): {} courses, {} requirements, {} warnings",
                 safeName(originalName), bytes.length, report.courses().size(),
                 report.requirements().size(), report.warnings().size());
-        return report;
+        return records.replace(userId, report);
+    }
+
+    public Optional<StarsReport> savedReport() {
+        return records.findReport(currentUser.requireUserId());
     }
 
     /** Keeps a client-supplied filename out of the log as-is. */

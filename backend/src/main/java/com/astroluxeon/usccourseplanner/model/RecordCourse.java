@@ -5,6 +5,7 @@ import com.astroluxeon.usccourseplanner.model.enums.Term;
 import jakarta.persistence.*;
 
 import java.util.Objects;
+import java.math.BigDecimal;
 
 /**
  * A student's status for a catalog course, independent of the shared Course object.
@@ -32,7 +33,8 @@ public class RecordCourse {
     @Column(length = 200)
     private String title;
 
-    private Integer units;
+    @Column(precision = 6, scale = 2)
+    private BigDecimal units;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 10)
@@ -76,12 +78,16 @@ public class RecordCourse {
         this.title = title;
     }
 
-    public Integer getUnits() {
+    public BigDecimal getUnits() {
         return units;
     }
 
-    public void setUnits(Integer units) {
+    public void setUnits(BigDecimal units) {
         this.units = units;
+    }
+
+    public void setUnits(int units) {
+        setUnits(BigDecimal.valueOf(units));
     }
 
     public Term getTerm() {

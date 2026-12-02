@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,7 +25,7 @@ import java.io.IOException;
  *
  * POST /api/academic-record/stars
  *   multipart/form-data, one part named "file" holding the STARS PDF.
- *   200 -> the parsed report as JSON (see StarsReport)
+ *   200 -> the parsed report as JSON, after saving the user's academic record (see StarsReport)
  *   400 -> {"error": "..."} with something the student can act on
  *
  * The response is deliberately shaped for display: it carries the courses it read,
@@ -40,6 +42,13 @@ public class AcademicRecordController {
 
     public AcademicRecordController(StarsReportService starsReportService) {
         this.starsReportService = starsReportService;
+    }
+
+    /** Returns only the signed-in user's last successful upload, or 204 if none was saved. */
+    @GetMapping(path = "/stars", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<StarsReport> savedStarsReport() {
+        return starsReportService.savedReport().map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PostMapping(path = "/stars", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,

@@ -68,7 +68,7 @@ public class PlanGenerator {
         requirements.sort(Comparator.comparingInt(r -> r.optionCourseIds().size()));
 
         for (OpenRequirement req : requirements) {
-            if (req.coursesNeeded() == 0) {
+            if (req.coursesNeeded() == 0 && req.unitsNeeded() == null) {
                 continue;
             }
             List<String> candidates = new ArrayList<>();
@@ -91,14 +91,22 @@ public class PlanGenerator {
                     .thenComparingInt(id -> missingPrerequisites(id, catalog, done, new HashSet<>()))
                     .thenComparing(Comparator.naturalOrder()));
 
-            int take = Math.min(req.coursesNeeded(), candidates.size());
+            int take = 0;
+            double units = 0;
+            while (take < candidates.size() && (take < req.coursesNeeded()
+                    || (req.unitsNeeded() != null && units + EPSILON < req.unitsNeeded()))) {
+                units += catalog.get(candidates.get(take++)).units();
+            }
             List<String> chosen = candidates.subList(0, take);
             List<String> alternatives = List.copyOf(
                     candidates.subList(take, Math.min(take + ALTERNATIVES_PER_REQUIREMENT, candidates.size())));
-            if (take < req.coursesNeeded()) {
+            if (take < req.coursesNeeded()
+                    || (req.unitsNeeded() != null && units + EPSILON < req.unitsNeeded())) {
                 warnings.add(new PlanWarning(PlanWarning.Kind.REQUIREMENT_UNSATISFIABLE, null, req.requirementId(),
-                        req.name() + " needs " + req.coursesNeeded() + " more course(s) but only " + take
-                                + " eligible option(s) remain after removing taken and excluded courses."));
+                        req.name() + " needs " + req.coursesNeeded() + " more course(s)"
+                                + (req.unitsNeeded() == null ? "" : " totaling at least " + req.unitsNeeded() + " units")
+                                + " but only " + take + " eligible option(s) totaling " + units
+                                + " units remain after removing taken and excluded courses."));
             }
             for (String id : chosen) {
                 selected.putIfAbsent(id, new Selection(catalog.get(id), req, alternatives, false));

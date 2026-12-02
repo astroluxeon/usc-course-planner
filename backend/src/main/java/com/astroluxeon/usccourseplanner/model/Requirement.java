@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.math.BigDecimal;
 
 /**
  * An unmet STARS requirement: choose coursesNeeded distinct courses from courseOptions.
@@ -37,6 +38,10 @@ public class Requirement {
 
     @Column(name = "courses_needed", nullable = false)
     private int coursesNeeded;
+
+    /** Optional additional unit minimum; coursesNeeded still requires at least one distinct course. */
+    @Column(name = "units_needed", precision = 6, scale = 2)
+    private BigDecimal unitsNeeded;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "tag_id")
@@ -89,6 +94,17 @@ public class Requirement {
     /** Number still needed when STARS was parsed, rather than the original total. */
     public int getCoursesNeeded() {
         return coursesNeeded;
+    }
+
+    public BigDecimal getUnitsNeeded() {
+        return unitsNeeded;
+    }
+
+    public void setUnitsNeeded(BigDecimal unitsNeeded) {
+        if (unitsNeeded != null && unitsNeeded.signum() <= 0) {
+            throw new IllegalArgumentException("unitsNeeded must be positive");
+        }
+        this.unitsNeeded = unitsNeeded;
     }
 
     /** Alternatives within one requirement (read-only); separate Requirement objects are separate obligations. */

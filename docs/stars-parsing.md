@@ -25,9 +25,51 @@ POST /api/academic-record/stars     multipart/form-data, one part named "file"
 400 -> {"error": "..."}   written for a student to read, not a stack trace
 ```
 
-This upload currently returns the parse result without saving it. `AcademicRecord`
-and `RecordCourse` are JPA entities on master; mapping the parsed attempts and unmet
-requirements into that per-user record remains separate work.
+Successful uploads save the parsed report and replace the signed-in user's
+`AcademicRecord`, `RecordCourse` rows, and unmet `Requirement` rows in one transaction.
+The owner comes from the session, never from a submitted user ID. Rejected uploads
+and failed database writes preserve the previous record. A per-account database lock
+serializes concurrent uploads, including the first upload.
+
+```
+GET /api/academic-record/stars
+200 -> the signed-in user's saved StarsReport
+204 -> no saved report (including legacy records created without a STARS snapshot)
+401 -> not signed in
+```
+
+The upload page reloads the saved report on return. Choosing another report keeps
+the saved version until a replacement upload succeeds. No raw PDF is stored.
+
+## Mapping into the academic record
+
+- The full parsed JSON retains student/program metadata, unit totals, grades, all
+  attempts, original requirement wording, and warnings. It never includes the USC ID.
+- The planner projection has one effective row per canonical course code. Exact
+  suffix matches take priority; a department/number fallback is accepted only when
+  the catalog has one match. Transfer and historical codes absent from the catalog
+  remain valid record entries. Ambiguous codes are retained without guessing a suffix.
+- Earned USC credit takes priority over transfer credit, then in-progress work;
+  the latest term wins within that status. Failed/withdrawn/non-credit grades
+  (`F`, `W`, `WF`, `UW`, `NP`, `NC`, `U`, `AU`) and credit-deleted (`>D`) attempts
+  stay in the saved report but cannot satisfy the planner's prerequisites.
+- Explicit remaining course counts and unit minima are stored separately. The
+  planner chooses enough distinct courses to meet the unit minimum using catalog
+  units, rather than assuming every course is four units. Fractional earned course
+  units are preserved as decimals.
+- GE category choices link to existing catalog tags. Simple same-department
+  ranges such as `MATH400 TO MATH499` expand against the current catalog. Explicit
+  choice lists use canonical catalog codes where possible.
+- Only numbered unmet subrequirements with `NEEDS` become planner obligations.
+  Degree-wide unit/GPA totals remain in the full saved report. Unrecognized counts
+  (for example, sub-groups) or unsupported choices remain unresolved obligations
+  with an upload warning and no guessed options; the planner reports them as
+  unsatisfiable. They are never silently considered complete. Long planner labels
+  are shortened with a warning while the snapshot keeps their original text.
+
+Flyway `V5__persist_stars_reports` adds the saved report, decimal course units, and
+requirement unit minima. It uses a Java migration because MySQL and H2 have different
+column-type alteration syntax; existing records and integer unit values are retained.
 
 ## What a STARS report looks like
 

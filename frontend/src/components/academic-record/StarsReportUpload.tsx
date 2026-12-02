@@ -10,6 +10,7 @@ import { titleMayBeTruncated } from '../../types/AcademicRecord'
 import type { CourseStatus, Term } from '../../types/enums'
 import {
   MAX_UPLOAD_BYTES,
+  getSavedStarsReport,
   uploadStarsReport,
   validateStarsFile,
   type StarsUpload,
@@ -26,7 +27,7 @@ import {
  * the UI switches to an indeterminate "reading" state rather than sitting at 100%.
  */
 
-type Stage = 'idle' | 'uploading' | 'parsing' | 'done' | 'error'
+type Stage = 'loading' | 'idle' | 'uploading' | 'parsing' | 'done' | 'error'
 
 const TERM_ORDER: Record<Term, number> = { SPRING: 1, SUMMER: 2, FALL: 3 }
 
@@ -87,7 +88,7 @@ function formatUnits(value: number | null): string {
 }
 
 export default function StarsReportUpload() {
-  const [stage, setStage] = useState<Stage>('idle')
+  const [stage, setStage] = useState<Stage>('loading')
   const [percent, setPercent] = useState(0)
   const [fileName, setFileName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -97,8 +98,26 @@ export default function StarsReportUpload() {
   const inputRef = useRef<HTMLInputElement>(null)
   const uploadRef = useRef<StarsUpload | null>(null)
 
-  // An upload in flight when the user navigates away should not keep going.
-  useEffect(() => () => uploadRef.current?.abort(), [])
+  useEffect(() => {
+    const controller = new AbortController()
+    void getSavedStarsReport(controller.signal)
+      .then((saved) => {
+        if (controller.signal.aborted) return
+        setReport(saved)
+        setStage(saved === null ? 'idle' : 'done')
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return
+        setError(cause instanceof Error ? cause.message : 'Could not load your saved report.')
+        setStage('error')
+      })
+    return () => {
+      controller.abort()
+      const upload = uploadRef.current
+      uploadRef.current = null
+      upload?.abort()
+    }
+  }, [])
 
   const start = useCallback((file: File) => {
     const problem = validateStarsFile(file)
@@ -123,15 +142,17 @@ export default function StarsReportUpload() {
 
     upload.result
       .then((parsed) => {
+        if (uploadRef.current !== upload) return
         setReport(parsed)
         setStage('done')
       })
       .catch((cause: unknown) => {
+        if (uploadRef.current !== upload) return
         setError(cause instanceof Error ? cause.message : 'The upload failed.')
         setStage('error')
       })
       .finally(() => {
-        uploadRef.current = null
+        if (uploadRef.current === upload) uploadRef.current = null
       })
   }, [])
 
@@ -146,7 +167,9 @@ export default function StarsReportUpload() {
   )
 
   const reset = useCallback(() => {
-    uploadRef.current?.abort()
+    const upload = uploadRef.current
+    uploadRef.current = null
+    upload?.abort()
     setStage('idle')
     setPercent(0)
     setFileName(null)
@@ -161,11 +184,14 @@ export default function StarsReportUpload() {
     <section className="stars-upload" aria-labelledby="stars-upload-heading">
       <h2 id="stars-upload-heading">Upload your STARS report</h2>
 
-      {stage !== 'done' && (
+      {stage === 'loading' && <p role="status">Loading your saved report...</p>}
+
+      {stage !== 'done' && stage !== 'loading' && (
         <>
           <p className="stars-hint">
             Open your report at stars.usc.edu, choose <strong>Print Report</strong>, and save it as
-            a PDF. Up to {MAX_UPLOAD_BYTES / (1024 * 1024)} MB.
+            a PDF. Up to {MAX_UPLOAD_BYTES / (1024 * 1024)} MB. A successful upload replaces your
+            saved academic record; your current record is kept if the upload fails.
           </p>
 
           <div
@@ -253,6 +279,7 @@ function ReportResults({
 
   return (
     <div className="stars-results">
+      <p role="status">Saved to your academic record. You can return to this page to view it again.</p>
       <div className="stars-results-head">
         <h3>What we read from your report</h3>
         <button type="button" onClick={onReset}>
