@@ -84,25 +84,16 @@ save does not silently acknowledge a catalog change.
   unresolved obligations; see [STARS parsing](stars-parsing.md). Current catalog
   coverage and importer rules are documented in [catalog updates](catalog-updates.md).
 
-## Frontend handoff
+## Frontend workflow
 
-At audit time, PR #9 (`feature/frontend`) is the only unmerged feature branch and
-changes only frontend files. Its prototype contracts still need integration:
+The React frontend restores the session on load and uses the shared CSRF client
+for writes. The STARS page reloads the parsed report and reads the normalized
+record for the planner's remaining requirements. Course details expose catalog
+sections and prerequisite eligibility. Schedule previews use the live plan check
+after section changes. The schedule list reloads saved schedules, including the
+most recently updated schedule, and the editor supports catalog review.
 
-- It sends `{academicRecordId, preferences}` to generation; the backend accepts
-  `{startTerm, numTerms}` and loads the signed-in user's record/preferences itself.
-- Its upload result type is a flattened academic record; upload returns `StarsReport`,
-  while the normalized record is available from `GET /api/academic-record`.
-- Its plan type and save request differ from the saved-schedule contract above.
-- Prototype search filters beyond query/department/term are not supported search parameters.
-
-The UI branch must adapt these calls/types while preserving the session/CSRF client,
-the saved-report reload behavior, and the newly added warning kinds. Do not merge the
-prototype UI contracts over working backend contracts without that integration.
-
-The current master frontend still contains authentication/forms, progress display,
-saved-plan list/card, and generation-to-schedule wiring placeholders. Those are UI
-implementation work; the corresponding backend operations are available through the API.
+See the [frontend README](../frontend/README.md) for routes and local setup.
 
 ## Validation
 

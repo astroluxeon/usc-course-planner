@@ -4,10 +4,13 @@ import Icon from '../components/common/Icon'
 import { useAuth } from '../hooks/useAuth'
 
 export default function LoginPage() {
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const { user } = useAuth()
   const register = pathname === '/register'
-  if (user) return <Navigate to="/" replace />
+  const returnTo = typeof state?.returnTo === 'string' && /^\/(stars|courses|plans|preferences)(?:$|[/?#])/.test(state.returnTo)
+    ? state.returnTo
+    : '/'
+  if (user) return <Navigate to={returnTo} replace />
   return (
     <section className="panel auth-panel">
       <span className="tile-icon"><Icon name="user" size={23} /></span>
@@ -17,7 +20,7 @@ export default function LoginPage() {
       <Link className="button secondary" to="/">Continue as Guest</Link>
       <p className="auth-switch">
         {register ? 'Already have an account?' : 'New to Course Planner?'}{' '}
-        <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link>
+        <Link to={register ? '/login' : '/register'} state={state}>{register ? 'Sign in' : 'Create an account'}</Link>
       </p>
     </section>
   )

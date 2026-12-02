@@ -1,6 +1,6 @@
 // Backend requests for STARS uploads and academic records.
-import type { StarsReport } from '../types/AcademicRecord'
-import { API_BASE_URL, ApiError, apiRequest, csrfToken } from './apiClient'
+import type { AcademicRecord, CourseEligibility, StarsReport } from '../types/AcademicRecord'
+import { API_BASE_URL, ApiError, apiRequest, csrfToken, getJson } from './apiClient'
 
 /** Kept in step with StarsReportService.MAX_UPLOAD_BYTES on the backend. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -128,4 +128,13 @@ export function uploadStarsReport(
       request.abort()
     },
   }
+}
+
+export function getAcademicRecord(signal?: AbortSignal) {
+  return getJson<AcademicRecord | undefined>('/api/academic-record', signal)
+}
+
+export function getCourseEligibility(courseId: string, assumeInProgressCompleted: boolean, signal?: AbortSignal) {
+  const params = new URLSearchParams({ courseId, assumeInProgressCompleted: String(assumeInProgressCompleted) })
+  return getJson<CourseEligibility>(`/api/academic-record/eligibility?${params}`, signal)
 }

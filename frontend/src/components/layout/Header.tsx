@@ -35,7 +35,7 @@ export default function Header() {
           {!loading && (
             <div className="account">
               {user ? (
-                <><span className="account-name">{user.username}</span><button className="button secondary small" onClick={signOut} disabled={busy}>Sign out</button></>
+                <><span className="account-name">{user.email}</span><button className="button secondary small" onClick={signOut} disabled={busy}>Sign out</button></>
               ) : (
                 <><span className="account-name">Guest mode</span><Link className="button secondary small" to="/login"><Icon name="user" size={17} /> Sign in</Link></>
               )}

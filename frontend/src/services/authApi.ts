@@ -1,17 +1,19 @@
 import type { User } from '../types/User'
-import { request } from './apiClient'
+import { ApiError, apiRequest, getJson } from './apiClient'
 
-export function getSession(signal: AbortSignal) {
-  return request<User | null>('/auth/session', { signal })
+export async function getSession(signal: AbortSignal): Promise<User | null> {
+  try {
+    return await getJson<User>('/api/auth/me', signal)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
+  }
 }
 
-export function authenticate(mode: 'login' | 'register', username: string, password: string) {
-  return request<User>(`/auth/${mode}`, {
-    method: 'POST',
-    body: JSON.stringify({ username, password }),
-  })
+export function authenticate(mode: 'login' | 'register', email: string, password: string) {
+  return apiRequest<User>('POST', `/api/auth/${mode}`, { email, password })
 }
 
 export function logout() {
-  return request<void>('/auth/logout', { method: 'POST' })
+  return apiRequest<void>('POST', '/api/auth/logout')
 }

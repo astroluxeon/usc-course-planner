@@ -829,9 +829,14 @@ button:disabled {
   padding-left: 1.2rem;
 }
 
+.stars-table-scroll {
+  overflow-x: auto;
+  margin-bottom: 1.5rem;
+}
+
 .stars-courses {
   width: 100%;
-  margin-bottom: 1.5rem;
+  min-width: 31rem;
   background: white;
   border-collapse: collapse;
   /* Fixed layout so the columns line up across every term's table. */
@@ -926,3 +931,56 @@ button:disabled {
 .stars-req-choices {
   color: #6b7280;
 }
+
+.saved-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.planner-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.planner-list {
+  display: grid;
+  gap: .6rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.form-stack .check-field {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: .5rem;
+}
+
+.section-picker {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.section-picker select { max-width: 100%; }
+
+.check-field input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--wine);
+}
+
+.planner-fields > * { margin-top: 0; }
+
+.planner-field { display: grid; gap: .38rem; min-width: 0; }

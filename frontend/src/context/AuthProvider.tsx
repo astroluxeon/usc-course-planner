@@ -1,35 +1,31 @@
-import { createContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { errorMessage } from '../services/apiClient'
 import * as authApi from '../services/authApi'
 import type { User } from '../types/User'
 
-interface Auth {
-  user: User | null
-  loading: boolean
-  authenticate: typeof authApi.authenticate
-  logout: () => Promise<void>
-}
-
-export const AuthContext = createContext<Auth | null>(null)
+import { AuthContext } from './AuthContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
+  const [sessionError, setSessionError] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const controller = new AbortController()
     authApi.getSession(controller.signal)
       .then(session => { if (!controller.signal.aborted) setUser(session) })
-      .catch(() => {})
+      .catch(error => { if (!controller.signal.aborted) setSessionError(errorMessage(error)) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [])
 
   return (
     <AuthContext.Provider value={{
-      user, loading,
-      async authenticate(mode, username, password) {
-        const session = await authApi.authenticate(mode, username, password)
+      user, loading, sessionError,
+      async authenticate(mode, email, password) {
+        const session = await authApi.authenticate(mode, email, password)
+        setSessionError('')
         setUser(session)
         return session
       },

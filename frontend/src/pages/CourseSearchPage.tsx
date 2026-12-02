@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import type { FormEvent } from 'react'
 import { searchCourses } from '../services/courseApi'
 import type {
   CourseSearchFilters,
   CourseSearchResult,
-  Term,
 } from '../types/Course'
+import type { Term } from '../types/enums'
 import './CourseSearchPage.css'
 
 export default function CourseSearchPage() {
@@ -141,7 +142,7 @@ export default function CourseSearchPage() {
                 <span>{course.units} units</span>
               </div>
 
-              <h2>{course.courseName}</h2>
+              <h2><Link className="heading-link" to={`/courses/${encodeURIComponent(course.courseID)}`}>{course.courseName}</Link></h2>
               <p>{course.description || 'No description available.'}</p>
 
               <div className="course-search__tags">
