@@ -51,11 +51,39 @@ const SECTION_TYPES = {
 
 const DAYS = { mon: 'MON', tue: 'TUE', wed: 'WED', thu: 'THU', fri: 'FRI', sat: 'SAT', sun: 'SUN' };
 
+// node:https rather than fetch, because fetch is only global from Node 18 and a
+// conda or system node can easily be older. This works anywhere ES modules do.
+import { get as httpsGet } from 'node:https';
+
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
+    const req = httpsGet(url, { headers: { accept: 'application/json' } }, (res) => {
+      if (res.statusCode === 301 || res.statusCode === 302) {
+        res.resume();
+        resolve(fetchJson(new URL(res.headers.location, url).toString()));
+        return;
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(`HTTP ${res.statusCode}`));
+        return;
+      }
+      res.setEncoding('utf8');
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(body)); }
+        catch (e) { reject(new Error(`bad JSON: ${e.message}`)); }
+      });
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('timed out')));
+  });
+}
+
 async function getJson(url, attempt = 1) {
   try {
-    const res = await fetch(url, { headers: { accept: 'application/json' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
+    return await fetchJson(url);
   } catch (cause) {
     if (attempt >= 3) throw new Error(`${url} failed after 3 tries: ${cause.message}`);
     await new Promise((r) => setTimeout(r, 400 * attempt));
