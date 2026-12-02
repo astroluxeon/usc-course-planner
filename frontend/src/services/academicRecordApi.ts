@@ -1,6 +1,6 @@
 // Backend requests for STARS uploads and academic records.
 import type { StarsReport } from '../types/AcademicRecord'
-import { ApiError, apiUrl, errorMessageFrom, parseJsonSafely } from './apiClient'
+import { API_BASE_URL, ApiError, csrfToken } from './apiClient'
 
 /** Kept in step with StarsReportService.MAX_UPLOAD_BYTES on the backend. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -34,13 +34,36 @@ export function validateStarsFile(file: File): string | null {
   return null
 }
 
+/** The shared error body is {"error": "..."}; fall back to the status when it's absent. */
+function messageFor(responseText: string, status: number): string {
+  try {
+    const body: unknown = JSON.parse(responseText)
+    if (body !== null && typeof body === 'object' && 'error' in body) {
+      const text = (body as { error?: unknown }).error
+      if (typeof text === 'string' && text.trim() !== '') return text
+    }
+  } catch {
+    // not JSON; fall through to the status-based wording
+  }
+  if (status === 0) return 'Could not reach the server. Check your connection and try again.'
+  if (status === 401) return 'You need to be signed in to upload a report.'
+  if (status === 403) return 'Your session has expired. Reload the page and sign in again.'
+  if (status === 413) return 'That file is too large to upload.'
+  if (status >= 500) return 'The server had a problem reading that report. Try again in a moment.'
+  return `The upload failed (HTTP ${status}).`
+}
+
 /**
  * Uploads a STARS PDF and returns the parsed report.
  *
- * Uses XMLHttpRequest rather than fetch because fetch gives no upload progress,
- * and a student on a slow connection should see the bar move. onProgress is called
- * with 0-100 while the bytes go up; once it reaches 100 the server is parsing, so
- * the caller should switch to an indeterminate state.
+ * Uses XMLHttpRequest rather than apiRequest because fetch reports no upload
+ * progress, and a student on a slow connection should see the bar move.
+ * onProgress is called with 0-100 while the bytes go up; once it reaches 100 the
+ * server is parsing, so the caller should switch to an indeterminate state.
+ *
+ * Content-Type is deliberately left unset so the browser writes the multipart
+ * boundary itself. The CSRF token is fetched first because Spring Security
+ * rejects a POST without the X-XSRF-TOKEN header before it reaches a controller.
  */
 export function uploadStarsReport(
   file: File,
@@ -49,13 +72,9 @@ export function uploadStarsReport(
   const request = new XMLHttpRequest()
   const body = new FormData()
   body.append('file', file, file.name)
+  let cancelled = false
 
   const result = new Promise<StarsReport>((resolve, reject) => {
-    request.open('POST', apiUrl(STARS_UPLOAD_PATH))
-    request.responseType = 'text'
-    request.withCredentials = true
-    request.setRequestHeader('Accept', 'application/json')
-
     if (onProgress) {
       request.upload.addEventListener('progress', (event) => {
         if (event.lengthComputable && event.total > 0) {
@@ -66,32 +85,42 @@ export function uploadStarsReport(
     }
 
     request.addEventListener('load', () => {
-      const parsed = parseJsonSafely(request.responseText)
       if (request.status >= 200 && request.status < 300) {
-        if (parsed === null) {
-          reject(new ApiError('The server sent back something we could not read.', request.status))
-          return
+        try {
+          resolve(JSON.parse(request.responseText) as StarsReport)
+        } catch {
+          reject(new ApiError(request.status, 'The server sent back something we could not read.'))
         }
-        resolve(parsed as StarsReport)
         return
       }
-      reject(new ApiError(errorMessageFrom(parsed, request.status), request.status))
+      reject(new ApiError(request.status, messageFor(request.responseText, request.status)))
     })
+    request.addEventListener('error', () => reject(new ApiError(0, messageFor('', 0))))
+    request.addEventListener('abort', () => reject(new ApiError(0, 'Upload cancelled.')))
+    request.addEventListener('timeout', () => reject(new ApiError(0, 'The upload timed out. Try again.')))
 
-    request.addEventListener('error', () => {
-      reject(new ApiError(errorMessageFrom(null, 0), 0))
-    })
-
-    request.addEventListener('abort', () => {
-      reject(new ApiError('Upload cancelled.', 0))
-    })
-
-    request.addEventListener('timeout', () => {
-      reject(new ApiError('The upload timed out. Try again.', 0))
-    })
-
-    request.send(body)
+    void (async () => {
+      const token = await csrfToken()
+      // abort() can land while the token request is still in flight, and calling
+      // abort() on an unopened request fires no event, so settle it here instead.
+      if (cancelled) {
+        reject(new ApiError(0, 'Upload cancelled.'))
+        return
+      }
+      request.open('POST', `${API_BASE_URL}${STARS_UPLOAD_PATH}`)
+      request.responseType = 'text'
+      request.withCredentials = true
+      request.setRequestHeader('Accept', 'application/json')
+      if (token !== null) request.setRequestHeader('X-XSRF-TOKEN', token)
+      request.send(body)
+    })()
   })
 
-  return { result, abort: () => request.abort() }
+  return {
+    result,
+    abort: () => {
+      cancelled = true
+      request.abort()
+    },
+  }
 }

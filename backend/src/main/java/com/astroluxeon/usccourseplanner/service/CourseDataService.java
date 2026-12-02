@@ -16,12 +16,12 @@ import com.astroluxeon.usccourseplanner.service.catalog.CatalogFile.SectionEntry
 import com.astroluxeon.usccourseplanner.service.catalog.CatalogFile.TagEntry;
 import com.astroluxeon.usccourseplanner.service.catalog.CatalogImportException;
 import com.astroluxeon.usccourseplanner.service.catalog.ImportResult;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.InputStream;
 import java.time.DayOfWeek;

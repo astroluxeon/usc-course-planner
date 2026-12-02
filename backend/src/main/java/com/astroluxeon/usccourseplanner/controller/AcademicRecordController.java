@@ -3,6 +3,7 @@ package com.astroluxeon.usccourseplanner.controller;
 import com.astroluxeon.usccourseplanner.parser.StarsParseException;
 import com.astroluxeon.usccourseplanner.parser.StarsReport;
 import com.astroluxeon.usccourseplanner.service.StarsReportService;
+import com.astroluxeon.usccourseplanner.web.ApiError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -24,7 +24,7 @@ import java.io.IOException;
  * POST /api/academic-record/stars
  *   multipart/form-data, one part named "file" holding the STARS PDF.
  *   200 -> the parsed report as JSON (see StarsReport)
- *   400 -> {"message": "..."} with something the student can act on
+ *   400 -> {"error": "..."} with something the student can act on
  *
  * The response is deliberately shaped for display: it carries the courses it read,
  * the requirement blocks, and a list of warnings, so a report that parses only
@@ -55,20 +55,20 @@ public class AcademicRecordController {
         }
     }
 
-    /** A message the student can act on, not a stack trace. */
-    public record ErrorResponse(String message) {
-    }
-
+    /**
+     * A bad upload answers with the shared {"error": "..."} body from
+     * docs/api-conventions.md, carrying a message the student can act on rather
+     * than a stack trace. A controller's own handler wins over
+     * GlobalExceptionHandler, which is what keeps that wording specific here.
+     *
+     * A file over the multipart limit is not handled here on purpose:
+     * GlobalExceptionHandler already turns MaxUploadSizeExceededException into a
+     * 413 for every endpoint.
+     */
     @ExceptionHandler(StarsParseException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleParseFailure(StarsParseException e) {
+    public ApiError handleParseFailure(StarsParseException e) {
         log.info("STARS upload rejected: {}", e.getMessage());
-        return new ErrorResponse(e.getMessage());
-    }
-
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
-    public ErrorResponse handleTooLarge(MaxUploadSizeExceededException e) {
-        return new ErrorResponse("That file is too large. STARS reports are well under 10 MB.");
+        return ApiError.of(e.getMessage());
     }
 }

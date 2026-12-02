@@ -1,51 +1,62 @@
 // Shared HTTP client configuration for the Spring Boot backend.
-//
-// The base URL comes from VITE_API_BASE_URL so the dev server, a preview build and
-// production can point at different backends without a code change. With Vite,
-// variables must be prefixed VITE_ to reach the browser.
+// Sends the session cookie on every request and, for POST/PUT/PATCH/DELETE, copies the
+// XSRF-TOKEN cookie into the X-XSRF-TOKEN header as the backend's CSRF setup expects.
 
-const DEFAULT_BASE_URL = 'http://localhost:8080'
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
 
-export const apiBaseUrl: string =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ?? DEFAULT_BASE_URL
-
-export function apiUrl(path: string): string {
-  return `${apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`
-}
-
-/**
- * An error carrying something worth showing the user.
- *
- * The backend answers a rejected upload with {"message": "..."} written for a
- * student to read, so that message is preferred over any generic HTTP wording.
- */
+/** An error response from the backend; message is the {"error": "..."} text when there is one. */
 export class ApiError extends Error {
   readonly status: number
 
-  constructor(message: string, status: number) {
+  constructor(status: number, message: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
   }
 }
 
-/** Pulls the backend's message out of an error body, falling back to the status. */
-export function errorMessageFrom(body: unknown, status: number): string {
-  if (body && typeof body === 'object' && 'message' in body) {
-    const message = (body as { message?: unknown }).message
-    if (typeof message === 'string' && message.trim() !== '') return message
-  }
-  if (status === 0) return 'Could not reach the server. Check that the backend is running.'
-  if (status === 413) return 'That file is too large to upload.'
-  if (status === 401 || status === 403) return 'You need to be signed in to upload a report.'
-  if (status >= 500) return 'The server had a problem reading that report. Try again in a moment.'
-  return `The upload failed (HTTP ${status}).`
+function readCookie(name: string): string | null {
+  const match = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
 
-export function parseJsonSafely(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return null
+/**
+ * Exported so the STARS upload can reuse it. That upload goes out over
+ * XMLHttpRequest rather than apiRequest, because fetch cannot report upload
+ * progress and a student on a slow connection should see the bar move.
+ */
+export async function csrfToken(): Promise<string | null> {
+  const existing = readCookie('XSRF-TOKEN')
+  if (existing) return existing
+  // The cookie is set by any backend response; this endpoint exists to get one before the first write.
+  await fetch(`${API_BASE_URL}/api/auth/csrf`, { credentials: 'include' }).catch(() => undefined)
+  return readCookie('XSRF-TOKEN')
+}
+
+export async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (method !== 'GET') {
+    const token = await csrfToken()
+    if (token) headers['X-XSRF-TOKEN'] = token
   }
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      credentials: 'include',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'Could not reach the server. Check your connection and try again.')
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new ApiError(response.status, data?.error ?? `Request failed (HTTP ${response.status}).`)
+  }
+  if (response.status === 204) return undefined as T
+  return response.json() as Promise<T>
 }
