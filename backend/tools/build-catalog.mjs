@@ -24,14 +24,19 @@
 
 const API = 'https://classes.usc.edu/api';
 const TITLE_CAP = 60;
+
+// CourseDataService rejects a course outside this range and aborts the whole
+// import, so courses USC lists outside it are left out rather than taking the
+// file down with them. Real examples: zero-unit practicums, half-unit
+// internships, and a few 10-to-14-unit courses.
+const MIN_UNITS = 1;
+const MAX_UNITS = 8;
 const CONCURRENCY = 4;
 
 const args = process.argv.slice(2);
 const termCode = (args.find((a) => /^\d{5}$/.test(a)) ?? '20271').trim();
 const withSections = !args.includes('--no-sections');
 const outIndex = args.indexOf('-o');
-const outPath = outIndex >= 0 ? args[outIndex + 1]
-  : 'backend/src/main/resources/catalog/catalog.json';
 
 const TERMS = { 1: 'SPRING', 2: 'SUMMER', 3: 'FALL' };
 const term = TERMS[termCode[4]];
@@ -40,6 +45,12 @@ if (!term) {
   console.error(`Term code ${termCode} must end in 1 (Spring), 2 (Summer) or 3 (Fall).`);
   process.exit(1);
 }
+
+// One file per term, named for it. catalog.json is deliberately NOT the default:
+// it is the small fixture CourseDataServiceTest and PlanCatalogResolverTest assert
+// against, and overwriting it breaks them.
+const outPath = outIndex >= 0 ? args[outIndex + 1]
+  : `backend/src/main/resources/catalog/catalog-${term.toLowerCase()}-${year}.json`;
 
 /** USC's rnrMode maps onto the SectionType enum; anything else is skipped. */
 const SECTION_TYPES = {
@@ -206,9 +217,14 @@ export async function main() {
   // A cross-listed course shows up under more than one program; keep the first.
   const byCode = new Map();
   let capped = 0;
+  const outOfRange = [];
   for (const raw of results.flat()) {
     const course = toCourse(raw, withSections);
     if (!course || byCode.has(course.code)) continue;
+    if (!(course.units >= MIN_UNITS && course.units <= MAX_UNITS)) {
+      outOfRange.push(`${course.code} (${course.units}u)`);
+      continue;
+    }
     if (course.title.length >= TITLE_CAP) capped++;
     byCode.set(course.code, course);
   }
@@ -250,6 +266,10 @@ export async function main() {
   console.error(`  ${repointed} prerequisite reference(s) repointed to their suffixed course code`);
   console.error(`  ${danglingPrereqs} prerequisite reference(s) point at courses not offered this term`);
   console.error(`  ${capped} title(s) are ${TITLE_CAP} characters, USC's own cap, so they may be cut at source`);
+  if (outOfRange.length) {
+    console.error(`  ${outOfRange.length} course(s) left out: units outside the ${MIN_UNITS}-${MAX_UNITS}`
+      + ' range CourseDataService accepts, e.g. ' + outOfRange.slice(0, 3).join(', '));
+  }
 }
 
 import { pathToFileURL } from 'node:url';

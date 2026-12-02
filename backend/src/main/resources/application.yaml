@@ -35,7 +35,9 @@ spring:
 # Course catalog import on startup (CourseDataService, docs/catalog-updates.md).
 catalog:
   load-on-startup: ${CATALOG_LOAD_ON_STARTUP:true}
-  files: classpath:catalog/catalog.json
+  # The generated per-term catalog. catalog.json stays the small fixture the
+  # catalog tests assert against; regenerate this with backend/tools/build-catalog.mjs.
+  files: classpath:catalog/catalog-spring-2027.json
 
 app:
   cors:
