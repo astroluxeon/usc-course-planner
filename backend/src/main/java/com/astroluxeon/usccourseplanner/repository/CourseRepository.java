@@ -8,8 +8,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface CourseRepository extends JpaRepository<Course, String> {
+
+    Optional<Course> findByCodeIgnoreCase(String code);
 
     // Existing methods used by teammates.
     List<Course> findByTags_Name(String tagName);

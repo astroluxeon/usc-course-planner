@@ -43,6 +43,9 @@ export interface PlanCheckRequest {
 export type PlanIssueKind =
   | 'TIME_CONFLICT'
   | 'DUPLICATE_COURSE'
+  | 'MISSING_PREREQUISITE'
+  | 'ALREADY_RECORDED'
+  | 'ACADEMIC_RECORD_MISSING'
   | 'UNAVAILABLE_TIME'
   | 'DAY_OFF'
   | 'OUTSIDE_PREFERRED_HOURS'

@@ -1,9 +1,9 @@
-# USC Course Planner - Course Search
+# USC Course Planner
 
-The `feature/course-search` branch includes the shared database integration from `master`.
-Search uses the migrated `courses` and `sections` tables, the shared catalog importer,
-and the application's session security. The temporary repository exclusions and second
-local security filter chain have been removed.
+The backend integrates session authentication, the course catalog/search, STARS upload
+and SQL persistence, academic eligibility, preferences, plan generation/checking, and
+saved schedules. See the [backend API and frontend handoff](docs/backend-feature-cohesion.md)
+for the complete workflow and the remaining frontend integration work.
 
 ## Run locally
 
@@ -87,7 +87,8 @@ combined filters, description/code matching, blank filters, term matching, liter
 wildcard characters, duplicate prevention, empty results, and JSON errors.
 The optional MySQL migration/mapping tests use the test database variables in the database guide.
 
-With the bundled seven-course SPRING 2027 catalog:
+Tests use the small seven-course SPRING 2027 fixture below. Normal startup imports
+the generated Spring 2027 catalog (4,241 courses and 8,223 sections).
 
 | Query | Expected result |
 | --- | --- |
@@ -103,6 +104,6 @@ backend-unavailable feedback at `/courses`. The page cancels obsolete requests.
 
 ## Remaining feature work
 
-Search and preferences have separate links in the sidebar. Search currently returns
-all matches without pagination. Other
-planning screens and API placeholders remain separate feature work.
+The frontend UI and its API wiring remain in progress on `feature/frontend` (PR #9).
+The backend handoff document records contract differences that need resolving before
+merging that branch. Search currently returns all matches without pagination.

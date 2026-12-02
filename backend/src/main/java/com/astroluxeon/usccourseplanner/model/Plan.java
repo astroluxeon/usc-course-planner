@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Collection;
 
 /**
  * Represents a student's selected sections for one term, e.g. "Spring 2027 draft".
@@ -74,7 +75,9 @@ public class Plan {
     public boolean removeSection(Section section) { return sections.remove(section); }
 
     public boolean removeSection(Integer sectionId) {
-        return sections.removeIf(s -> s.getId().equals(sectionId));
+        boolean changed = sections.removeIf(s -> s.getId().equals(sectionId));
+        if (changed) touch();
+        return changed;
     }
 
     /**
@@ -91,9 +94,26 @@ public class Plan {
     public boolean isOwnedBy(UUID user) { return userId.equals(user); }
 
     /** A catalog update changed or removed one of this plan's selected sections. */
-    public void markForReview() { needsReview = true; }
+    public void markForReview() { needsReview = true; touch(); }
 
     public boolean isNeedsReview() { return needsReview; }
+
+    public void clearReview() { needsReview = false; }
+
+    public void replace(String name, Term term, int year, Collection<Section> selected) {
+        if (term == null) throw new IllegalArgumentException("term is required");
+        if (selected.stream().anyMatch(s -> s.getTerm() != term || s.getYear() != year)) {
+            throw new IllegalArgumentException("Every selected section must belong to the plan's term and year");
+        }
+        setName(name);
+        this.term = term;
+        this.year = year;
+        sections.clear();
+        sections.addAll(selected);
+        touch();
+    }
+
+    private void touch() { updatedAt = LocalDateTime.now(java.time.Clock.systemUTC()); }
 
     public Long getId() { return id; }
     public UUID getUserId() { return userId; }

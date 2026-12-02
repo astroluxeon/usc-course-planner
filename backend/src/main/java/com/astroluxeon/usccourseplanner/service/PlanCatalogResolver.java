@@ -50,7 +50,7 @@ public class PlanCatalogResolver {
         for (PlanCheckRequest.Course course : courses) {
             String courseId = PreferencesNormalizer.courseKey(course.courseId());
             Optional<Course> catalogCourse = (course.units() == null || course.name() == null)
-                    ? catalogCourses.computeIfAbsent(courseId, courseRepository::findById)
+                    ? catalogCourses.computeIfAbsent(courseId, courseRepository::findByCodeIgnoreCase)
                     : Optional.empty();
 
             Double units = course.units();
@@ -94,7 +94,7 @@ public class PlanCatalogResolver {
                     + " isn't in the course catalog. Include its meetings or pick another section.");
         }
         String owner = section.getCourse().getCode();
-        if (!owner.equals(courseId)) {
+        if (!PreferencesNormalizer.courseKey(owner).equals(courseId)) {
             throw new InvalidPreferencesException("Section " + section.getId() + " belongs to " + owner
                     + ", not " + courseId + ".");
         }

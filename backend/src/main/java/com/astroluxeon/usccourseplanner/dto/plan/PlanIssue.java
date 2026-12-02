@@ -30,6 +30,9 @@ public record PlanIssue(
         TIME_CONFLICT(Severity.ERROR),
         /** The same course appears twice. */
         DUPLICATE_COURSE(Severity.ERROR),
+        MISSING_PREREQUISITE(Severity.ERROR),
+        ALREADY_RECORDED(Severity.WARNING),
+        ACADEMIC_RECORD_MISSING(Severity.WARNING),
         /** A section meets during one of the student's unavailable times. */
         UNAVAILABLE_TIME(Severity.ERROR),
         /** A section meets on a day the student asked to keep free. */

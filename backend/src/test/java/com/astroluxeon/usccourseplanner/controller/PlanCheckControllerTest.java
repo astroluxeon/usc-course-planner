@@ -37,6 +37,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @Import({PlanCheckService.class, PlanCatalogResolver.class, CurrentUserService.class})
 class PlanCheckControllerTest {
 
+    @MockitoBean
+    private com.astroluxeon.usccourseplanner.service.PlanAcademicCheckService academicChecks;
+
     private static final UUID USER_ID = UUID.fromString("11111111-2222-3333-4444-555555555555");
     private static final AuthenticatedUser STUDENT = new AuthenticatedUser(USER_ID, "trojan@usc.edu", null);
 
@@ -177,7 +180,7 @@ class PlanCheckControllerTest {
 
     @Test
     void courseMissingFromTheCatalogWithoutUnitsIsA400() throws Exception {
-        given(courseRepository.findById("ZZZ 101")).willReturn(Optional.empty());
+        given(courseRepository.findByCodeIgnoreCase("ZZZ 101")).willReturn(Optional.empty());
 
         mvc.perform(check("{\"courses\": [{\"courseId\": \"ZZZ 101\"}], \"preferences\": {}}"))
                 .andExpect(status().isBadRequest())

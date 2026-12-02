@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * POST /api/plans/check: finds conflicts in one term of a plan. Read-only; nothing is saved.
- * Kept apart from PlanController, which owns generating and saving plans.
+ * PlanController owns generation; SavedPlanController owns persistence.
  */
 @RestController
 @RequestMapping("/api/plans")
