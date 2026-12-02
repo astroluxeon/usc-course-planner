@@ -1,120 +1,150 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import ScheduleCalendar from '../components/plans/ScheduleCalendar'
-import LoadingIndicator from '../components/common/LoadingIndicator'
 import ErrorMessage from '../components/common/ErrorMessage'
-import { usePlanner } from '../context/PlannerContext'
-import { useAuth } from '../hooks/useAuth'
-import { getPlan, savePlan } from '../services/planApi'
-import { errorMessage } from '../services/apiClient'
-import type { Plan } from '../types/Plan'
-import { addCourse } from '../utils/planUtils'
+import LoadingIndicator from '../components/common/LoadingIndicator'
+import PlanCourseList from '../components/plans/PlanCourseList'
+import PlanIssueList from '../components/plans/PlanIssueList'
+import ScheduleCalendar from '../components/plans/ScheduleCalendar'
+import { SAMPLE_PLAN } from '../data/samplePlan'
+import { checkPlan } from '../services/planCheckApi'
+import { getPreferences, isNotSignedIn, loadGuestPreferences } from '../services/preferencesApi'
+import type { PlanCheckResponse } from '../types/PlanCheck'
+import type { PlanView, PlanViewCourse } from '../types/PlanView'
+import type { Preferences } from '../types/Preferences'
+
+/** Where the generate flow leaves a plan for this page. Falls back to the sample plan. */
+function loadPlan(planId: string | undefined): PlanView {
+  try {
+    const raw = planId ? sessionStorage.getItem(`plan:${planId}`) : null
+    if (raw) return JSON.parse(raw) as PlanView
+  } catch {
+    // Fall through to the sample.
+  }
+  return SAMPLE_PLAN
+}
+
+/** Replaces a course with one of its alternatives; the old course becomes an alternative so it can be swapped back. */
+function swap(courses: PlanViewCourse[], courseId: string, alternative: PlanViewCourse): PlanViewCourse[] {
+  return courses.map((course) => {
+    if (course.courseId !== courseId) return course
+    const others = course.alternatives.filter((a) => a.courseId !== alternative.courseId)
+    return { ...alternative, alternatives: [{ ...course, alternatives: [] }, ...others] }
+  })
+}
 
 export default function SchedulePage() {
   const { planId } = useParams()
-  return <PlanView key={planId} planId={planId} />
+  return <ScheduleView key={planId ?? 'sample'} planId={planId} />
 }
 
-function PlanView({ planId }: { planId: string | undefined }) {
-  const { user } = useAuth()
-  const { data, update } = usePlanner()
-  const plan = data.plan?.id === planId ? data.plan : null
-  const [loading, setLoading] = useState(Boolean(user && !plan))
-  const [error, setError] = useState('')
-  const [draft, setDraft] = useState<Plan | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [notice, setNotice] = useState('')
-  const visiblePlan = draft ?? plan
+function ScheduleView({ planId }: { planId: string | undefined }) {
+  // Remount when the route changes so the previous plan and its checks cannot leak into this one.
+  const [plan] = useState(() => loadPlan(planId))
+  const [courses, setCourses] = useState(plan.courses)
+  const [preferences, setPreferences] = useState<Preferences | null>(null)
+  const [guest, setGuest] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  // The latest check and the course list it was for; a mismatch means a check is in flight.
+  const [check, setCheck] = useState<{
+    courses: PlanViewCourse[]
+    result: PlanCheckResponse | null
+    error: string | null
+  } | null>(null)
 
   useEffect(() => {
-    if (!planId || plan || !user) return
-    const controller = new AbortController()
-    getPlan(planId, controller.signal)
-      .then(result => { if (result && !controller.signal.aborted) update({ plan: result }) })
-      .catch(failure => { if (!controller.signal.aborted) setError(errorMessage(failure)) })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [plan, planId, user, update])
+    getPreferences()
+      .then(setPreferences)
+      .catch((e: unknown) => {
+        if (isNotSignedIn(e)) {
+          setGuest(true)
+          setPreferences(loadGuestPreferences())
+        } else {
+          setLoadError(e instanceof Error ? e.message : 'Could not load your preferences.')
+        }
+      })
+  }, [])
 
-  function withoutCourse(current: Plan, column: number, row: number): Plan {
-    return { ...current, semesters: current.semesters.map((term, index) => index === column
-      ? { ...term, courses: term.courses.filter((_, position) => position !== row) } : term) }
-  }
-
-  function remove(column: number, row: number) {
-    if (visiblePlan) setDraft(withoutCourse(visiblePlan, column, row))
-    setNotice('')
-    setError('')
-  }
-
-  function replace(column: number, row: number, index: number) {
-    const entry = visiblePlan?.semesters[column]?.courses[row]
-    const alternative = entry?.alternatives?.[index]
-    if (!visiblePlan || !entry || !alternative) return
-    setError('')
-    setNotice('')
-    try {
-      const next = addCourse(withoutCourse(visiblePlan, column, row), alternative, column, data.preferences, data.record, Boolean(visiblePlan.sample))
-      const courses = next.semesters[column].courses
-      const replacement = courses.pop()
-      if (!replacement) return
-      replacement.alternatives = [entry.course, ...(entry.alternatives ?? []).filter(course => course.id !== alternative.id)].slice(0, 2)
-      courses.splice(row, 0, replacement)
-      setDraft(next)
-    } catch (failure) {
-      setError(errorMessage(failure))
+  // Re-check after every swap. Signed-in students' saved preferences are applied by the server.
+  useEffect(() => {
+    if (!preferences) return
+    let cancelled = false
+    checkPlan({
+      courses: courses.map(({ courseId, name, units, sections }) => ({ courseId, name, units, sections })),
+      preferences: guest ? preferences : undefined,
+    })
+      .then((result) => {
+        if (!cancelled) setCheck({ courses, result, error: null })
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return
+        const message = isNotSignedIn(e)
+          ? 'Log in to check this schedule for conflicts.'
+          : e instanceof Error
+            ? e.message
+            : 'Could not check this schedule.'
+        setCheck({ courses, result: null, error: message })
+      })
+    return () => {
+      cancelled = true
     }
-  }
+  }, [courses, preferences, guest])
 
-  async function save() {
-    if (!draft) return
-    setSaving(true)
-    setError('')
-    setNotice('')
-    try {
-      const saved = user ? await savePlan(draft) : draft
-      update({ plan: saved })
-      setDraft(null)
-      setNotice(user ? 'Plan saved.' : 'Plan saved for this tab.')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setSaving(false)
-    }
-  }
+  const checking = preferences !== null && check?.courses !== courses
+  const result = check?.courses === courses ? check.result : null
+  const error = loadError ?? (check?.courses === courses ? check.error : null)
+  const issues = result?.issues ?? []
+  const errorCount = issues.filter((i) => i.severity === 'ERROR').length
+  const totalUnits = result?.totalUnits ?? courses.reduce((sum, c) => sum + (c.units ?? 0), 0)
+
+  // The check response fills in names, units and meeting times from the catalog, so a plan that
+  // only has course and section ids can still be drawn. It is in request order; only use it when
+  // it belongs to the current course list.
+  const resolved = check?.courses === courses ? result?.courses : undefined
+  const displayCourses: PlanViewCourse[] = courses.map((course, i) => {
+    const filled = resolved?.[i]
+    if (!filled) return course
+    return { ...course, name: course.name ?? filled.name, units: course.units ?? filled.units, sections: filled.sections }
+  })
 
   return (
     <>
-      <div className="page-heading split-heading">
+      <div className="page-heading">
         <div>
-          <h1>{visiblePlan?.name ?? 'Schedule'}</h1>
-          {visiblePlan && <p>{visiblePlan.sample ? 'Sample course data' : user ? 'Review courses by semester and save any changes.' : 'Guest plan · available in this tab'}</p>}
+          <h1>{plan.title}</h1>
+          <p className="plan-summary">
+            <span>{totalUnits} units</span>
+            {checking ? (
+              <span>Checking for conflicts…</span>
+            ) : result ? (
+              <span className={errorCount > 0 ? 'summary-error' : 'summary-ok'}>
+                {errorCount > 0 ? `${errorCount} conflict${errorCount === 1 ? '' : 's'}` : 'No conflicts'}
+              </span>
+            ) : null}
+          </p>
         </div>
-        <Link className="button secondary" to="/">My schedules</Link>
+        <Link to="/preferences" className="button-link">
+          Edit preferences
+        </Link>
       </div>
-      {error && <ErrorMessage message={error} />}
-      {notice && <p className="notice success" role="status">{notice}</p>}
-      {loading && !visiblePlan ? <LoadingIndicator label="Loading the schedule…" /> : visiblePlan ? (
-        <section className="panel">
-          <div className="section-heading">
-            <h2>Semester plan</h2>
-            <div className="actions">
-              <Link className="button secondary small" to="/preferences?view=courses">Search courses</Link>
-              <Link className="button secondary small" to="/preferences">Preferences</Link>
-              <Link className="button secondary small" to="/stars">Reschedule</Link>
-              {draft && <>
-                <button className="button secondary small" disabled={saving} onClick={() => { setDraft(null); setError('') }}>Discard changes</button>
-                <button className="button primary small" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save changes'}</button>
-              </>}
-            </div>
-          </div>
-          <ScheduleCalendar plan={visiblePlan} edit={saving ? undefined : { remove, replace }} />
-        </section>
-      ) : !error && (
-        <section className="panel"><h2>Schedule unavailable</h2><p className="muted">Open your current plan from My schedules, or start a new one.</p>
-          <Link className="button primary" to="/stars">New schedule</Link>
-        </section>
+
+      {plan.isSample && (
+        <p className="hint">Showing a sample plan until plan generation is connected to this page.</p>
       )}
+      <ErrorMessage message={error} />
+      {!preferences && !error && <LoadingIndicator />}
+
+      <ScheduleCalendar
+        courses={displayCourses}
+        issues={issues}
+        unavailableTimes={preferences?.unavailableTimes ?? []}
+        daysOff={preferences?.daysOff ?? []}
+      />
+      <PlanIssueList issues={issues} />
+      <PlanCourseList
+        courses={displayCourses}
+        issues={issues}
+        onSwap={(courseId, alternative) => setCourses((current) => swap(current, courseId, alternative))}
+      />
     </>
   )
 }

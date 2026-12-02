@@ -1,3 +1,13 @@
-export default function ErrorMessage({ message }: { message: string }) {
-  return <p className="notice error" role="alert">{message}</p>
+interface ErrorMessageProps {
+  message: string | null
+}
+
+export default function ErrorMessage({ message }: ErrorMessageProps) {
+  // Displays an error message to the user.
+  if (!message) return null
+  return (
+    <p className="error-message" role="alert">
+      {message}
+    </p>
+  )
 }

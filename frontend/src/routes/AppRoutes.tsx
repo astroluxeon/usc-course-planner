@@ -6,6 +6,7 @@ import StarsReportPage from '../pages/StarsReportPage'
 import PreferencesPage from '../pages/PreferencesPage'
 import SchedulePage from '../pages/SchedulePage'
 import NotFoundPage from '../pages/NotFoundPage'
+import CourseSearchPage from '../pages/CourseSearchPage'
 
 export default function AppRoutes() {
   return (
@@ -18,6 +19,7 @@ export default function AppRoutes() {
         <Route path="preferences" element={<PreferencesPage />} />
         <Route path="plans/:planId" element={<SchedulePage />} />
         <Route path="*" element={<NotFoundPage />} />
+        <Route path="courses" element={<CourseSearchPage />} />
       </Route>
     </Routes>
   )

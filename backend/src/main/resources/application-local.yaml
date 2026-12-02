@@ -1,0 +1,5 @@
+# Keep the course-search Vite proxy on port 8081. Database, Flyway, Hibernate,
+# repositories, and session security use the shared application configuration.
+# Add the dev profile (local,dev) when sample accounts and plans are needed.
+server:
+  port: 8081

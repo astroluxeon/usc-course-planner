@@ -1,14 +1,16 @@
-import type { RequirementType } from './enums'
-import type { MeetingTime } from './MeetingTime'
+export type Term = 'FALL' | 'SPRING' | 'SUMMER'
 
-export interface Course {
-  id: string
-  code: string
-  name: string
-  description: string
+export interface CourseSearchResult {
+  courseID: string
+  courseName: string
+  department: string
   units: number
-  requirementType: RequirementType
+  description: string | null
+  offeredTerms: Term[]
+}
+
+export interface CourseSearchFilters {
+  query?: string
   department?: string
-  meetingTimes?: MeetingTime[]
-  prerequisites?: string[]
+  term?: Term
 }

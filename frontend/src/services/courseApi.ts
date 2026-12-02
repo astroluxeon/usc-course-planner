@@ -1,24 +1,29 @@
-import type { Course } from '../types/Course'
-import { request } from './apiClient'
+import { getJson } from './apiClient'
+import type {
+  CourseSearchFilters,
+  CourseSearchResult,
+} from '../types/Course'
 
-export interface CourseFilters {
-  query: string
-  requirementType: string
-  units: string
-  day: string
-  startTime: string
-  endTime: string
-}
-
-export const defaultCourseFilters: CourseFilters = {
-  query: '', requirementType: '', units: '', day: '', startTime: '', endTime: '',
-}
-
-export function searchCourses(filters: CourseFilters, signal: AbortSignal) {
+export function searchCourses(
+  filters: CourseSearchFilters = {},
+  signal?: AbortSignal,
+): Promise<CourseSearchResult[]> {
   const params = new URLSearchParams()
-  for (const [name, value] of Object.entries(filters)) {
-    if (value.trim()) params.set(name, value.trim())
+
+  if (filters.query?.trim()) {
+    params.set('query', filters.query.trim())
   }
-  const query = params.toString()
-  return request<Course[]>(query ? `/courses?${query}` : '/courses', { signal })
+
+  if (filters.department?.trim()) {
+    params.set('department', filters.department.trim())
+  }
+
+  if (filters.term) {
+    params.set('term', filters.term)
+  }
+
+  const queryString = params.toString()
+  const path = `/api/courses${queryString ? `?${queryString}` : ''}`
+
+  return getJson<CourseSearchResult[]>(path, signal)
 }
