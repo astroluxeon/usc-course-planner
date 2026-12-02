@@ -232,7 +232,11 @@ public class CourseDataService {
     }
 
     private static void validateCourse(CourseEntry entry, String code) {
-        if (!code.matches("[A-Z]{2,5} \\d{3}[A-Z]?")) {
+        // USC suffixes more than one letter: the GE markers (g, m, p, w), the credit
+        // restriction x and the lab L combine, giving real codes like PHYS 151Lg,
+        // MUSC 200mgw and ACCT 410x. normalizeCode has already upper-cased them.
+        // A single-letter rule rejected about one course in ten of the real catalog.
+        if (!code.matches("[A-Z]{2,5} \\d{3}[A-Z]{0,4}")) {
             throw new CatalogImportException("Bad course code \"" + entry.code() + "\" (expected like \"CSCI 201\")");
         }
         requireText(entry.title(), code + ": missing title");
