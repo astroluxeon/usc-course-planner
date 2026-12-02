@@ -30,7 +30,7 @@ and handle errors one way. If your feature needs an exception, raise it in the g
 |---|---|---|
 | 200 OK | Successful `GET`, or `PUT`/`PATCH` that returns the updated object | the object or list |
 | 201 Created | `POST` that created something | the created object (with its `id`) |
-| 204 No Content | `DELETE`, logout | none |
+| 204 No Content | Plan deletion, logout, or a missing optional saved record/current plan | none |
 | 400 Bad Request | Invalid input: failed validation, bad JSON, unknown enum value (`?term=WINTER`), out-of-range numbers | error |
 | 401 Unauthorized | Not logged in, or wrong email/password | error |
 | 403 Forbidden | Logged in, but the row belongs to someone else; missing CSRF token | error |
@@ -82,10 +82,14 @@ The Java type is `web.ApiError` (`ApiError.of("message")`) if you need to build 
 | Day of week | Java `DayOfWeek` names | `"MONDAY"` … `"SUNDAY"` |
 | Time of day | 24-hour `HH:mm` | `"14:00"` |
 | Timestamp | ISO-8601, UTC | `"2027-01-10T18:30:00"` |
-| Units | course units are integers; preference limits are decimals | `4`, `12.0` |
+| Units | catalog units are integers; recorded course units and preference limits can be decimals | `4`, `0.5`, `12.0` |
 | Enums | exactly the Java names | `SectionType`: `LECTURE`, `DISCUSSION`, `LAB`, `QUIZ`; `CourseStatus`: `COMPLETED`, `INPROGRESS`, `TRANSFERRED`; `RequirementType`: `GE`, `MAJOR`, `MINOR`, `ELECTIVE`; `CoursePreference`: `PREFERRED`, `EXCLUDED` |
 
 These match `frontend/src/types/enums.ts`. Add `CoursePreference` there when the preferences page needs it.
+
+The complete endpoint map, saved-plan request/response contract, and frontend integration
+notes are in [backend feature cohesion](backend-feature-cohesion.md). Deleting a section
+from a saved plan returns 200 with the updated plan and checks; deleting the plan returns 204.
 
 ## Request and response objects
 

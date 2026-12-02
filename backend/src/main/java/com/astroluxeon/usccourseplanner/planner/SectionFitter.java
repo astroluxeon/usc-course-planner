@@ -29,7 +29,10 @@ public class SectionFitter {
                     .filter(s -> s.termCode() == termCode)
                     .toList();
             if (inTerm.isEmpty()) {
-                continue; // this term's schedule is not published yet
+                warnings.add(new PlanWarning(PlanWarning.Kind.SECTION_DATA_UNAVAILABLE, course.courseId(), null,
+                        "No sections of " + course.courseId() + " are loaded for term " + termCode
+                                + ". This course is tentative until its schedule is available."));
+                continue;
             }
             List<List<CourseSection>> bundles = bundles(inTerm).stream()
                     .filter(b -> !conflicts(meetings(b)))
@@ -39,13 +42,21 @@ public class SectionFitter {
                         course.courseId() + " has no combination of sections that avoids overlapping itself."));
                 continue;
             }
-            List<List<CourseSection>> preferred = bundles.stream()
+            List<List<CourseSection>> available = bundles.stream()
+                    .filter(b -> meetings(b).stream().noneMatch(m -> prefs.unavailableTimes().stream().anyMatch(m::overlaps)))
+                    .toList();
+            if (available.isEmpty()) {
+                warnings.add(new PlanWarning(PlanWarning.Kind.NO_CONFLICT_FREE_SECTIONS, course.courseId(), null,
+                        "Every section of " + course.courseId() + " conflicts with your unavailable times."));
+                continue;
+            }
+            List<List<CourseSection>> preferred = available.stream()
                     .filter(b -> fitsPreferences(b, prefs))
                     .toList();
             if (preferred.isEmpty()) {
                 warnings.add(new PlanWarning(PlanWarning.Kind.PREFERENCES_RELAXED, course.courseId(), null,
-                        "Every section of " + course.courseId() + " falls on a blocked day or time, or outside your preferred hours."));
-                preferred = bundles;
+                        "Every available section of " + course.courseId() + " falls on a preferred day off or outside your preferred hours."));
+                preferred = available;
             }
             courseIds.add(course.courseId());
             options.add(preferred);

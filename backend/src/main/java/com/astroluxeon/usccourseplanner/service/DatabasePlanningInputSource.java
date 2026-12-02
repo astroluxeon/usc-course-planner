@@ -83,12 +83,23 @@ public class DatabasePlanningInputSource implements PlanningInputSource {
         PlanningPreferences prefs = preferences.findById(userId)
                 .map(DatabasePlanningInputSource::toPreferences)
                 .orElse(PlanningPreferences.defaults());
+        prefs = new PlanningPreferences(prefs.minUnits(), prefs.maxUnits(), prefs.noClassesOn(),
+                prefs.preferredStart(), prefs.preferredEnd(), canonicalIds(prefs.wantedCourseIds()),
+                canonicalIds(prefs.excludedCourseIds()), prefs.unavailableTimes());
 
         Set<String> wanted = new LinkedHashSet<>(typesByCourse.keySet());
         wanted.addAll(prefs.wantedCourseIds());
         Map<String, CatalogCourse> catalog = loadCatalog(wanted, typesByCourse);
 
         return new PlanningInput(completed, inProgress, requirements, catalog, prefs);
+    }
+
+    private Set<String> canonicalIds(Set<String> ids) {
+        Set<String> canonical = new HashSet<>();
+        for (String id : ids) {
+            canonical.add(courses.findByCodeIgnoreCase(id).map(Course::getCode).orElse(id));
+        }
+        return canonical;
     }
 
     /** Loads the given courses plus every prerequisite they lead to. */

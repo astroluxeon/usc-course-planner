@@ -325,7 +325,8 @@ class PlanCheckServiceTest {
 
         private final PreferencesService preferencesService = mock(PreferencesService.class);
         private final PlanCatalogResolver resolver = mock(PlanCatalogResolver.class);
-        private final PlanCheckService service = new PlanCheckService(preferencesService, resolver);
+        private final PlanCheckService service = new PlanCheckService(preferencesService, resolver,
+                org.mockito.Mockito.mock(PlanAcademicCheckService.class));
         private final UUID userId = UUID.randomUUID();
         private final List<Course> plan = List.of(lecture("CSCI 201", "1", List.of(FRIDAY), "10:00", "11:00"));
 

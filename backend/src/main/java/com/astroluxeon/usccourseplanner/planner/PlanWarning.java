@@ -10,6 +10,7 @@ public record PlanWarning(Kind kind, String courseId, String requirementId, Stri
         BELOW_MIN_UNITS,
         NOT_SCHEDULED,
         PREFERENCES_RELAXED,
+        SECTION_DATA_UNAVAILABLE,
         NO_CONFLICT_FREE_SECTIONS
     }
 }

@@ -16,6 +16,16 @@ class SectionFitterTest {
     private final PlanningPreferences none = PlanningPreferences.defaults();
 
     @Test
+    void unavailableTimesAreNeverRelaxedIntoAnUnattendableSchedule() {
+        var course = course("A", 4, Set.of(), List.of(lecture("A", "a1", "M", "09:00", "10:00")));
+        var prefs = new PlanningPreferences(null, null, null, null, null, null, null,
+                Set.of(slot("M", "08:00", "11:00")));
+        var result = fitter.fit(List.of(course), SPRING_2027, prefs);
+        assertFalse(result.sectionIdsByCourse().containsKey("A"));
+        assertEquals(PlanWarning.Kind.NO_CONFLICT_FREE_SECTIONS, result.warnings().getFirst().kind());
+    }
+
+    @Test
     void overlappingMeetingsConflict() {
         assertTrue(slot("MWF", "11:00", "11:50").overlaps(slot("MW", "11:00", "12:20")));
         assertFalse(slot("TH", "11:00", "12:20").overlaps(slot("MW", "11:00", "12:20")));
@@ -91,12 +101,12 @@ class SectionFitterTest {
     }
 
     @Test
-    void coursesWithoutSectionsInThisTermAreSkippedQuietly() {
+    void coursesWithoutSectionsInThisTermAreMarkedTentative() {
         var future = course("F", 4, Set.of(), List.of(
                 new CourseSection("x", "F", FALL_2027, SectionType.LECTURE, List.of(), "Staff")));
         var result = fitter.fit(List.of(future), SPRING_2027, none);
 
         assertTrue(result.sectionIdsByCourse().isEmpty());
-        assertTrue(result.warnings().isEmpty());
+        assertEquals(PlanWarning.Kind.SECTION_DATA_UNAVAILABLE, result.warnings().getFirst().kind());
     }
 }

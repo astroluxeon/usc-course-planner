@@ -38,10 +38,13 @@ public class PlanCheckService {
 
     private final PreferencesService preferencesService;
     private final PlanCatalogResolver catalogResolver;
+    private final PlanAcademicCheckService academicChecks;
 
-    public PlanCheckService(PreferencesService preferencesService, PlanCatalogResolver catalogResolver) {
+    public PlanCheckService(PreferencesService preferencesService, PlanCatalogResolver catalogResolver,
+                            PlanAcademicCheckService academicChecks) {
         this.preferencesService = preferencesService;
         this.catalogResolver = catalogResolver;
+        this.academicChecks = academicChecks;
     }
 
     /**
@@ -57,7 +60,12 @@ public class PlanCheckService {
         } else {
             prefs = NormalizedPreferences.NONE;
         }
-        return check(catalogResolver.resolve(request.courses()), prefs);
+        PlanCheckResponse checked = check(catalogResolver.resolve(request.courses()), prefs);
+        List<PlanIssue> issues = new ArrayList<>(checked.issues());
+        issues.addAll(academicChecks.issues(checked.courses(), userId));
+        issues.sort(Comparator.comparing(PlanIssue::severity).thenComparing(PlanIssue::kind));
+        return new PlanCheckResponse(issues.stream().noneMatch(i -> i.severity() == PlanIssue.Severity.ERROR),
+                checked.totalUnits(), checked.minUnits(), checked.maxUnits(), List.copyOf(issues), checked.courses());
     }
 
     /** Checks courses whose units and section meetings are already filled in. */
