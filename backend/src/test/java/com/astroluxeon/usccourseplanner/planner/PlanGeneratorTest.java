@@ -4,6 +4,7 @@ import static com.astroluxeon.usccourseplanner.planner.Fixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.astroluxeon.usccourseplanner.model.enums.Term;
+import com.astroluxeon.usccourseplanner.model.enums.RequirementType;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,24 @@ import org.junit.jupiter.api.Test;
 class PlanGeneratorTest {
 
     private final PlanGenerator generator = new PlanGenerator();
+
+    @Test
+    void unitRequirementChoosesEnoughUnitsInsteadOfTreatingUnitsAsACourseCount() {
+        var catalog = catalog(course("A", 2, Set.of(), List.of()), course("B", 3, Set.of(), List.of()),
+                course("C", 4, Set.of(), List.of()), course("D", 4, Set.of(), List.of()));
+        var req = new OpenRequirement("R", "Technical electives", RequirementType.MAJOR,
+                List.of("A", "B", "C", "D"), 1, 8.0);
+        var plan = generator.generate(input(catalog, List.of(req)), new PlanOptions(SPRING_2027, 1));
+        assertEquals(Set.of("A", "B", "C"), Set.copyOf(idsIn(plan.terms().getFirst())));
+        assertFalse(hasWarning(plan, PlanWarning.Kind.REQUIREMENT_UNSATISFIABLE, null));
+    }
+
+    @Test
+    void insufficientUnitOptionsProduceARequirementWarning() {
+        var req = new OpenRequirement("R", "Technical electives", RequirementType.MAJOR, List.of("A"), 1, 8.0);
+        var plan = generator.generate(input(catalog(course("A")), List.of(req)), new PlanOptions(SPRING_2027, 1));
+        assertTrue(hasWarning(plan, PlanWarning.Kind.REQUIREMENT_UNSATISFIABLE, null));
+    }
 
     private static List<String> idsIn(PlannedTerm term) {
         return term.courses().stream().map(PlannedCourse::courseId).toList();

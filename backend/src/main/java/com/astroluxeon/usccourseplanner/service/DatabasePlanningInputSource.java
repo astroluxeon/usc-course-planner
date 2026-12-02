@@ -76,7 +76,7 @@ public class DatabasePlanningInputSource implements PlanningInputSource {
             }
             String id = r.getId() == null ? "req-" + i : String.valueOf(r.getId());
             requirements.add(new OpenRequirement(id, r.getDescription(), r.getRequirementType(),
-                    List.copyOf(options), r.getCoursesNeeded()));
+                    List.copyOf(options), r.getCoursesNeeded(), toDouble(r.getUnitsNeeded())));
             options.forEach(c -> typesByCourse.computeIfAbsent(c, k -> new HashSet<>()).add(r.getRequirementType()));
         }
 

@@ -1,11 +1,16 @@
 // Backend requests for STARS uploads and academic records.
 import type { StarsReport } from '../types/AcademicRecord'
-import { API_BASE_URL, ApiError, csrfToken } from './apiClient'
+import { API_BASE_URL, ApiError, apiRequest, csrfToken } from './apiClient'
 
 /** Kept in step with StarsReportService.MAX_UPLOAD_BYTES on the backend. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 const STARS_UPLOAD_PATH = '/api/academic-record/stars'
+
+/** Reloads the signed-in user's last successful upload; 204 means there is no saved report. */
+export async function getSavedStarsReport(signal?: AbortSignal): Promise<StarsReport | null> {
+  return (await apiRequest<StarsReport | undefined>('GET', STARS_UPLOAD_PATH, undefined, signal)) ?? null
+}
 
 export interface StarsUpload {
   /** Resolves with the parsed report, or rejects with an ApiError. */
@@ -54,7 +59,7 @@ function messageFor(responseText: string, status: number): string {
 }
 
 /**
- * Uploads a STARS PDF and returns the parsed report.
+ * Uploads a STARS PDF, saves the academic record, and returns the parsed report.
  *
  * Uses XMLHttpRequest rather than apiRequest because fetch reports no upload
  * progress, and a student on a slow connection should see the bar move.
@@ -113,7 +118,7 @@ export function uploadStarsReport(
       request.setRequestHeader('Accept', 'application/json')
       if (token !== null) request.setRequestHeader('X-XSRF-TOKEN', token)
       request.send(body)
-    })()
+    })().catch(reject)
   })
 
   return {
