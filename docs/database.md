@@ -14,6 +14,7 @@ Instant timestamps continue to use UTC. No schema change is needed for this bind
 | `V1__create_users_table.sql` | `users` | Person 2 (auth) |
 | `V2__create_preferences_tables.sql` | `preferences`, `preference_days_off`, `preference_unavailable_times`, `preference_courses` | Person 8 (preferences) |
 | `V3__create_catalog_academic_and_plan_tables.sql` | the other 12 tables | Person 1 (database) |
+| `V4__mark_plans_for_catalog_review.sql` | adds `plans.needs_review` for catalog changes | Catalog reconciliation |
 
 **Every migration must run on MySQL and on H2.** The tests run the same migrations on an in-memory H2
 database. So: no `ENGINE=`/`CHARSET=`, no `INDEX` inside `CREATE TABLE` (use a separate
@@ -250,9 +251,9 @@ Check with `SHOW TABLES;` (17 tables plus `flyway_schema_history`). You can log 
 
 1. **Never edit a migration that's already on `master`.** Flyway stores a checksum and will refuse to
    start if an applied file changes.
-2. Add the next number, e.g. `V4__short_description.sql`, with the `ALTER TABLE` / `CREATE TABLE`.
-   Keep it H2-compatible (see the top of this file). If two branches both add `V4`, the second one
-   to merge renumbers to `V5`.
+2. Add the next number, e.g. `V5__short_description.sql`, with the `ALTER TABLE` / `CREATE TABLE`.
+   Keep it H2-compatible (see the top of this file). If two branches both add `V5`, the second one
+   to merge renumbers to `V6`.
 3. Update the entity to match.
 4. Run `./mvnw test`, and the MySQL tests below, before opening the PR.
 5. Tag Person 1 on the PR, and update the ER diagram in this file.
@@ -267,7 +268,7 @@ If your local database gets into a bad state during development, drop and recrea
 | Test | Database | What it checks |
 |---|---|---|
 | `db/EntityPersistenceTest` | H2 (in memory) | Entities save and load: preferences update, plan with two sections, removing one section, requirement with two alternatives, academic record statuses, STARS re-upload |
-| `db/MySqlSchemaTest` | Real MySQL, **skipped unless `TEST_MYSQL_URL` is set** | The actual V1-V3 + seed scripts: tables, constraints, seed data, rollback, rerunning migrations |
+| `db/MySqlSchemaTest` | Real MySQL, **skipped unless `TEST_MYSQL_URL` is set** | The actual migrations + seed scripts: tables, constraints, seed data, rollback, rerunning migrations |
 | `db/MySqlEntityMappingTest` | Real MySQL, same switch | Hibernate `validate` against the migrated schema, plus a save/load round trip |
 | `web/GlobalExceptionHandlerTest` | none | Error format and status codes |
 | `model/DomainRulesTest` | none | Validation on `Plan`, `Requirement`, `AcademicRecord`, `RecordCourse` |

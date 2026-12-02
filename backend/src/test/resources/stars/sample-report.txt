@@ -1,0 +1,93 @@
+1/15/27, 9:04 AM                                        USC STARS Report
+
+                      STARS Report for Testy Trojan                        ID#: 0000000000
+
+                                            Print Report
+
+                              2057 Computer Engineering and Computer Science
+
+                 PREPARED: 01/14/27 - 09:12
+                 PROGRAM: 2057                      CATALOG YEAR: 20253
+                 STARS - DEGREE PROGRESS REPORT
+                 BACHELOR OF SCIENCE
+                 COMPUTER ENGINEERING/COMPUTER SCIENCE
+                 _________________________________________________________________
+                 PERTINENT DATA SECTION:
+
+                 Term of USC Entrance 20253        Current Class Level Junior
+
+                 PRIMARY POST:     DEGREE   MAJOR    UNIT    EFFECTIVE TERM
+
+                      2057          BS      CECS     ENGS        20263
+
+                 MINOR:   Mathematics                                     20253
+                 _________________________________________________________________
+                 NO     A MINIMUM OF 128 UNITS IS REQUIRED FOR DEGREE COMPLETION,
+                        WITH AT LEAST 64 UNITS COMPLETED AT USC:
+                     EARNED: 60.00 UNITS
+                 IN-PROCESS: 38.00 UNITS
+                 --> NEEDS: 30.00 UNITS
+
+                        20253 CSCI103    L        4.0 B     Object Oriented Programming
+                        20253 CSCI170             4.0 B     Discrete Methods in Computer
+                        20253 WRIT150             4.0 A     Writing and Critical Reasonin
+                        20261 CSCI104    L        4.0 B+    Data Structures
+                        20261 EE 109     L        4.0 A-    Introduction to Embedded Syst
+                        20261 PSYC100    L G  4.0 A     Introduction to Psychology
+                        20263 CSCI201         4.0 RG >IPPrinciples of Software Develo
+                        20271 EE   364            4.0 RG >IPProbability and Statistics fo
+                        20242 AP68:COMP          4.0 TR    AP CALCULUS BC
+
+                        99993 TRNSFR WORK        24.0 TR    Total Transfer Units
+                 _________________________________________________________________
+                 OK     2.0 CUMULATIVE GPA REQUIRED OF ALL USC BACCALAUREATE UNITS
+                         ** NOTE: University honors are based on either the GPA
+                         for the combined transferred and resident course work.
+                     EARNED:                                           3.400 GPA
+                 _________________________________________________________________
+                 NO       GENERAL EDUCATION CORE LITERACIES REQUIREMENTS -
+                          EIGHT COURSES FROM SIX CATEGORIES AS FOLLOWS:
+                          NOTE:     1.   FIRST YEAR FRESHMAN AT USC MUST TAKE ONE GE
+                                         SEMINAR (GESM) AS ONE OF THE EIGHT COURSES.
+                   -    1) COMPLETE TWO COURSES FROM CATEGORY B - HUMANISTIC
+                           INQUIRY:
+                                                1 COURSE TAKEN
+                         20261 PSYC100    L G  4.0 A     Introduction to Psychology
+                            NEEDS:                 1 COURSE
+                           SELECT FROM: CATEGORY GE-B
+                 _________________________________________________________________
+                 NO     MAJOR REQUIREMENTS FOR COMPUTER ENGINEERING AND
+                        COMPUTER SCIENCE:
+                     EARNED:                                    2 SUB-GROUPS
+                 --> NEEDS:                                     1 SUB-GROUP
+                   +    1) COMPLETE THE FOLLOWING CORE COURSES (GRADE OF "C" OR
+                           BETTER IS REQUIRED):
+                                             3 COURSES TAKEN
+                         20253 CSCI103   L      4.0 B       Object Oriented Programming
+                         20253 CSCI170          4.0 B       Discrete Methods in Computer
+                         20261 CSCI104   L      4.0 B+      Data Structures
+                 IP-  2) ADDITIONAL REQUIRED COURSE WORK:
+                                        1 COURSE TAKEN
+                       20261 EE 109 L      4.0 A-    Introduction to Embedded Syst
+                            NEEDS:                      1 COURSE
+                           SELECT FROM: EE     457
+                   -    3) TECHNICAL ELECTIVES - COMPLETE EIGHT UNITS FROM THE
+                           FOLLOWING:
+                            NEEDS:   8.00 UNITS
+                          SELECT FROM: CSCI310 CSCI360 CSCI420
+                             CSCI426 CSCI445 EE 451
+                   -    4) COMPLETE 12 ADDITIONAL UNITS FROM 400 LEVEL COURSES:
+                            NEEDS:  12.00 UNITS
+                         SELECT FROM: MATH400 TO MATH499
+                 _________________________________________________________________
+                        CURRENT REGISTRATION:
+                 IP
+                        20263 CSCI201         4.0 RG >IPPrinciples of Software Develo
+                        20271 EE 364          4.0 RG >IPProbability and Statistics fo
+                 _________________________________________________________________
+                                     ****    LEGEND     ****
+                  REGISTRATION TERMS:
+                  20263 = FALL SEMESTER 2026            >D = CREDIT DELETED, BUT
+                  20271 = SPRING SEMESTER 2027               INCLUDED IN GPA
+                        20299 ZZZZ999           9.9 A     Should Never Be Parsed
+https://stars.usc.edu/expusc/EXAMPLE%3D%3D                                        1/1

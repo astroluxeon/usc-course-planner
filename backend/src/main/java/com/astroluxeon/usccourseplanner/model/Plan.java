@@ -49,6 +49,9 @@ public class Plan {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "needs_review", nullable = false)
+    private boolean needsReview;
+
     @ManyToMany
     @JoinTable(name = "plan_sections",
             joinColumns = @JoinColumn(name = "plan_id"),
@@ -86,6 +89,11 @@ public class Plan {
     }
 
     public boolean isOwnedBy(UUID user) { return userId.equals(user); }
+
+    /** A catalog update changed or removed one of this plan's selected sections. */
+    public void markForReview() { needsReview = true; }
+
+    public boolean isNeedsReview() { return needsReview; }
 
     public Long getId() { return id; }
     public UUID getUserId() { return userId; }

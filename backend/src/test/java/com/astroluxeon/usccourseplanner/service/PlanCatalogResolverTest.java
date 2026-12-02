@@ -15,6 +15,7 @@ import com.astroluxeon.usccourseplanner.dto.preferences.NormalizedPreferences;
 import com.astroluxeon.usccourseplanner.exception.InvalidPreferencesException;
 import com.astroluxeon.usccourseplanner.model.enums.SectionType;
 import com.astroluxeon.usccourseplanner.repository.CourseRepository;
+import com.astroluxeon.usccourseplanner.repository.PlanRepository;
 import com.astroluxeon.usccourseplanner.repository.SectionRepository;
 import com.astroluxeon.usccourseplanner.repository.TagRepository;
 import jakarta.persistence.EntityManager;
@@ -45,13 +46,14 @@ class PlanCatalogResolverTest {
     @EnableJpaRepositories(
             basePackageClasses = CourseRepository.class,
             includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
-                    classes = {CourseRepository.class, SectionRepository.class, TagRepository.class}))
+                    classes = {CourseRepository.class, SectionRepository.class, TagRepository.class, PlanRepository.class}))
     static class CatalogRepositoriesOnly {
     }
 
     @Autowired CourseRepository courses;
     @Autowired SectionRepository sections;
     @Autowired TagRepository tags;
+    @Autowired PlanRepository plans;
     @Autowired EntityManager em;
 
     PlanCatalogResolver resolver;
@@ -59,7 +61,7 @@ class PlanCatalogResolverTest {
     @BeforeEach
     void loadCatalog() throws Exception {
         try (InputStream in = getClass().getResourceAsStream("/catalog/catalog.json")) {
-            new CourseDataService(courses, sections, tags, new ObjectMapper()).importCatalog(in);
+            new CourseDataService(courses, sections, tags, plans, new ObjectMapper()).importCatalog(in);
         }
         em.flush();
         em.clear();

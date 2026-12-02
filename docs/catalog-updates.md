@@ -93,6 +93,11 @@ On startup the app imports each listed file and logs a summary, for example `4 c
 - `days`: `MON` through `SUN` or full names. `TH` and `R` also mean Thursday.
 - `start` / `end`: 24-hour `HH:mm`.
 - `department`: optional. If it's missing, it's taken from the code.
+- `completeTerm`: optional, defaults to false. Set true only for a complete term snapshot;
+  sections missing from that snapshot are cancelled even if their course is omitted.
+  The catalog generator sets it when sections are included, and leaves it false for `--no-sections`.
+- For a partial update, omit `sections` to update course metadata without changing offerings.
+  An explicit `sections: []` cancels all offerings of that course for the imported term.
 - A tag used on a course gets created automatically if it isn't in the top-level `tags` list.
 
 ### What an import does
@@ -101,12 +106,16 @@ On startup the app imports each listed file and logs a summary, for example `4 c
 |---|---|
 | Course in file, not in DB | Created |
 | Course in file and DB | Fields, tags and prereqs replaced with what the file says |
-| Course in DB, not in file | **Left alone.** Courses are never deleted |
+| Course in DB, not in file | Course row is kept. Its offerings are kept unless `completeTerm` is true |
 | Section in file | Created or updated, matched on section number |
-| Section in DB for this term, missing from the file (course still listed) | **Deleted**. This is how you remove a cancelled section |
-| Meeting times | Replaced completely for every section in the file |
+| Section number now belongs to another course or term | Previous offering is retired before that number is reused |
+| Section in DB for this term, missing from an explicit section list or complete snapshot | Deleted, including its old meetings |
+| Renumbered section | Old number is retired and the new number is inserted; no identity match is guessed |
+| Meeting times | Changed meetings are replaced; identical imports retain existing meeting rows |
+| Saved plan referencing a retired offering | Obsolete selection removed, other selections and the plan retained, `needs_review` set true |
+| Saved plan referencing an offering whose details changed | Selection retained, `needs_review` set true |
 | Prereq that doesn't exist | Skipped with a warning; the import continues |
-| Invalid data (bad term, bad code, end before start, duplicate or reassigned section number, units outside 1–8) | **The whole import fails and nothing is saved.** The error names the course and section |
+| Invalid data (bad term, bad code, end before start, duplicate incoming section number, units outside 1–8) | **The whole import fails and nothing is saved.** The error names the course and section |
 
 ## Calling it from code
 
@@ -117,6 +126,17 @@ ImportResult result = courseDataService.importCatalog(inputStream); // or a Cata
 result.warnings(); // anything that was skipped
 ```
 
+Warnings also identify replaced section numbers and saved plans that need review.
+All retirements, plan-link changes, replacement rows, and metadata updates share one
+transaction. Incoming data is validated first, plan links are flushed before old
+sections are removed, and removal is flushed before a primary key is reused. A
+later failure rolls everything back. Database uniqueness and foreign keys remain enabled.
+
+Flyway migration `V4__mark_plans_for_catalog_review.sql` adds `plans.needs_review`;
+older migration checksums are unchanged. The flag is available on `Plan.isNeedsReview()`
+for the saved-plan UI to surface when that UI is connected. The importer never guesses
+which newly numbered or newly added section a student would want as a replacement.
+
 If we later pull data from the USC Schedule of Classes API, convert the API response into a `CatalogFile` and call `importCatalog(file)`. The database logic doesn't change.
 
 ## Known limitations
@@ -124,4 +144,6 @@ If we later pull data from the USC Schedule of Classes API, convert the API resp
 - `catalog.json` holds **sample data**: real USC courses, but made-up section numbers, times and rooms.
 - No automatic pull from the USC Schedule of Classes yet. Data is entered by hand into the JSON.
 - Prerequisites are a flat "all required" list. "A or B" prereqs and corequisites aren't modeled yet.
-- A section number belongs to one course. If USC reuses a number for the same course in a later term, the section is moved to the new term.
+- The schema stores one offering per section number. Reuse in a later term retires the
+  previous offering and marks affected saved plans for review. Keeping all historical
+  offerings under the same number would require a different section identity/schema.

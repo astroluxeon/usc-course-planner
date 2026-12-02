@@ -20,7 +20,12 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
 
-async function csrfToken(): Promise<string | null> {
+/**
+ * Exported so the STARS upload can reuse it. That upload goes out over
+ * XMLHttpRequest rather than apiRequest, because fetch cannot report upload
+ * progress and a student on a slow connection should see the bar move.
+ */
+export async function csrfToken(): Promise<string | null> {
   const existing = readCookie('XSRF-TOKEN')
   if (existing) return existing
   // The cookie is set by any backend response; this endpoint exists to get one before the first write.

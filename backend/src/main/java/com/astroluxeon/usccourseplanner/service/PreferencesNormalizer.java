@@ -37,8 +37,14 @@ public final class PreferencesNormalizer {
     static final int MAX_UNAVAILABLE_TIMES = 50;
     static final int MAX_COURSES_PER_LIST = 25;
 
-    /** Department letters, a separator, three digits, optional suffix letter: "CSCI 104L", "WRIT-150". */
-    private static final Pattern COURSE_ID = Pattern.compile("^([A-Z]{2,5})[ -]?(\\d{3}[A-Z]?)$");
+    /**
+     * Department letters, a separator, three digits, and any suffix letters: "CSCI 104L",
+     * "WRIT-150", "IR 101xgw". USC's suffixes combine, so one letter is not enough: the GE
+     * markers (g, m, p, w), the credit restriction x and the lab L stack into real codes such
+     * as PHYS 151Lg and MUSC 200mgw. The width matches CourseDataService.validateCourse, so a
+     * code a student can type is a code the catalog can hold.
+     */
+    private static final Pattern COURSE_ID = Pattern.compile("^([A-Z]{2,5})[ -]?(\\d{3}[A-Z]{0,4})$");
 
     private static final Set<DayOfWeek> WEEKDAYS = EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
 

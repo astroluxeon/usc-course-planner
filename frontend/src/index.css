@@ -394,3 +394,260 @@ button:disabled {
   display: block;
   font-size: 0.75rem;
 }
+
+/* ---- STARS upload, progress and results ---- */
+
+
+
+.stars-upload h2 {
+  margin-top: 0;
+}
+
+.stars-hint {
+  color: #6b7280;
+  margin: 0.25rem 0 1rem;
+}
+
+.stars-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  border: 2px dashed #d6c9bd;
+  border-radius: 8px;
+  background: white;
+  text-align: center;
+}
+
+.stars-dropzone.is-dragging {
+  border-color: #990000;
+  background: #fff5f5;
+}
+
+.stars-dropzone.is-busy {
+  opacity: 0.6;
+}
+
+.stars-filelabel {
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.stars-status:empty {
+  display: none;
+}
+
+.stars-progress,
+.stars-error {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: white;
+  border: 1px solid #e5ded7;
+}
+
+.stars-progress p,
+.stars-error p {
+  margin: 0 0 0.5rem;
+}
+
+.stars-error {
+  border-color: #990000;
+  background: #fff5f5;
+}
+
+/* Progress bars: determinate while uploading, striped while the server parses. */
+.bar {
+  display: flex;
+  height: 0.6rem;
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+  background: #ece4dc;
+  border-radius: 999px;
+}
+
+.bar-fill {
+  background: #990000;
+  transition: width 0.2s ease-out;
+}
+
+.bar-fill-pending {
+  background: #e0a3a3;
+}
+
+.bar-indeterminate .bar-fill {
+  background: repeating-linear-gradient(
+    110deg,
+    #990000 0 12px,
+    #c25b5b 12px 24px
+  );
+  background-size: 48px 100%;
+  animation: stars-bar-slide 1s linear infinite;
+}
+
+@keyframes stars-bar-slide {
+  from { background-position: 0 0; }
+  to { background-position: 48px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-indeterminate .bar-fill {
+    animation: none;
+  }
+  .bar-fill {
+    transition: none;
+  }
+}
+
+.stars-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.stars-results h3,
+.stars-results h4 {
+  margin-bottom: 0.5rem;
+}
+
+.stars-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0 0 1.5rem;
+}
+
+.stars-summary dt {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+
+.stars-summary dd {
+  margin: 0.15rem 0 0;
+  font-weight: bold;
+}
+
+.stars-units .bar {
+  max-width: 32rem;
+  height: 0.9rem;
+}
+
+.stars-warnings {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+  background: #fffaf0;
+  border: 1px solid #e8d9b5;
+  border-radius: 6px;
+}
+
+.stars-warnings h4 {
+  margin: 0 0 0.35rem;
+}
+
+.stars-warnings ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.stars-courses {
+  width: 100%;
+  margin-bottom: 1.5rem;
+  background: white;
+  border-collapse: collapse;
+  /* Fixed layout so the columns line up across every term's table. */
+  table-layout: fixed;
+}
+
+.stars-courses th:nth-child(1) { width: 7rem; }
+.stars-courses th:nth-child(3) { width: 4.5rem; }
+.stars-courses th:nth-child(4) { width: 4.5rem; }
+.stars-courses th:nth-child(5) { width: 7.5rem; }
+
+.stars-courses caption {
+  padding: 0.5rem 0.6rem;
+  font-weight: bold;
+  text-align: left;
+  background: #f3ece6;
+}
+
+.stars-caption-units {
+  float: right;
+  font-weight: normal;
+  color: #6b7280;
+}
+
+.stars-courses th,
+.stars-courses td {
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid #ece4dc;
+}
+
+.stars-courses th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+
+.stars-truncated {
+  color: #8a6d3b;
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pill-done {
+  background: #e7f0e7;
+  color: #2f5d32;
+}
+
+.pill-active {
+  background: #fdeaea;
+  color: #990000;
+}
+
+.pill-transfer {
+  background: #eceaf4;
+  color: #44407a;
+}
+
+.stars-requirements {
+  padding-left: 1.2rem;
+}
+
+.stars-requirements > li {
+  margin-bottom: 0.9rem;
+}
+
+.stars-req-title {
+  margin: 0 0 0.25rem;
+  font-weight: bold;
+}
+
+.stars-req-needs {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  margin-right: 0.3rem;
+  font-size: 0.8rem;
+  color: #990000;
+  background: #fdeaea;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.stars-req-choices {
+  color: #6b7280;
+}
