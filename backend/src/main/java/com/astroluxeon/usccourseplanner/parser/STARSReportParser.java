@@ -64,8 +64,10 @@ public class STARSReportParser {
     public static final int STARS_TITLE_WIDTH = 29;
 
     /**
-     * USC's own course title field is this wide, so a catalog title of exactly this
-     * length may already have been cut upstream and cannot be trusted as complete.
+     * Some of USC's own course records are stored cut at this many characters
+     * (EE 364 arrives as "...for Engineers and Computer Scient"). Longer titles do
+     * exist in the same data, so this is not a universal limit, but a catalog title
+     * of exactly this length may have been cut upstream and can't be trusted as whole.
      */
     public static final int USC_TITLE_WIDTH = 60;
 
@@ -517,7 +519,7 @@ public class STARSReportParser {
                 // the catalog title simply differs from what the report printed.
                 String catalogTitle = full.trim();
                 if (!catalogTitle.equals(course.title())) restored++;
-                StarsReport.TitleSource source = catalogTitle.length() >= USC_TITLE_WIDTH
+                StarsReport.TitleSource source = catalogTitle.length() == USC_TITLE_WIDTH
                         ? StarsReport.TitleSource.CATALOG_TRUNCATED
                         : StarsReport.TitleSource.CATALOG;
                 if (source == StarsReport.TitleSource.CATALOG_TRUNCATED) cappedByUsc++;
@@ -538,9 +540,9 @@ public class STARSReportParser {
                       + " from the course catalog.");
         }
         if (cappedByUsc > 0) {
-            warnings.add(cappedByUsc + (cappedByUsc == 1 ? " course title fills" : " course titles fill")
-                    + " USC's own 60-character title field, so the end may be missing from"
-                    + " their course data too. Nothing downstream can recover it.");
+            warnings.add(cappedByUsc + (cappedByUsc == 1 ? " course title is" : " course titles are")
+                    + " exactly 60 characters in USC's course data, the length at which some of"
+                    + " their records are cut off, so the end may be missing at the source.");
         }
         if (stillShort > 0) {
             warnings.add(stillShort + (stillShort == 1 ? " course title may be" : " course titles may be")

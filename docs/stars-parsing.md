@@ -73,7 +73,7 @@ One edge: a title cut at the width whose 30th character was a space comes throug
 
 ### USC truncates too
 
-The catalog can only be as complete as USC's own data, and **USC stores course titles in a fixed-width 60-character field**. Their API returns `EE 364` as `Probability and Statistics for Engineers and Computer Scient`, and some titles arrive space-padded to the full width. Nothing downstream can recover the missing end, so a catalog title that is exactly 60 characters long gets `CATALOG_TRUNCATED` rather than `CATALOG`, and the UI marks it shortened. A title that fills the field is shown because it beats the STARS text, not because it is known to be whole.
+The catalog can only be as complete as USC's own data, and **some of USC's course records are stored cut at 60 characters**. Their API returns `EE 364` as `Probability and Statistics for Engineers and Computer Scient`. It is not a universal limit: the Spring 2027 data has 45 titles longer than 60, up to 83, and many 60-character titles are complete. But there is a clear spike at exactly 60, and nothing downstream can recover an end cut at source, so a catalog title of exactly 60 characters gets `CATALOG_TRUNCATED` rather than `CATALOG` and the UI marks it shortened. That is a "possibly", shown because the title still beats the STARS text.
 
 Course titles also change between years. `PHYS 151` was "Fundamentals of Physics I: Mechanics and Thermodynamics" in Fall 2025 and "Fundamentals of Physics I: Mechanics, Oscillations and Waves" in Spring 2027. A `Course` row stores one title, so a student's older coursework shows the course's current name. Fixing that properly would need a term dimension on `Course`.
 
@@ -86,7 +86,7 @@ node backend/tools/build-catalog.mjs 20271
 node backend/tools/build-catalog.mjs 20263 --no-sections -o /tmp/fall.json
 ```
 
-It walks every school and program for the term, writes courses, units, departments, GE tags, prerequisites and sections in the format above, and prints a summary including how many titles hit USC's 60-character cap. Prerequisites come back from USC without their suffix (`CSCI 103` for `CSCI 103L`), so the script repoints them at the real course codes; without that, almost every course would import as an unknown-prerequisite warning. Only terms USC currently publishes will work, which is usually the next two or three.
+It walks every school and program for the term, writes courses, units, departments, GE tags, prerequisites and sections to `catalog-<term>-<year>.json`, and prints a summary. `catalog.json` itself is the small fixture the catalog tests assert against, so the script never writes it; `catalog.files` in `application.yaml` points the app at the generated file. The script leaves out what the importer would reject rather than failing the whole file: courses outside 1 to 8 units, meetings with a `TBA` time, and instructor lists past the column width are trimmed or skipped and counted in the summary. `GeneratedCatalogImportTest` imports the generated file for real, so a regenerated catalog that no longer loads fails a test instead of the application. Prerequisites come back from USC without their suffix (`CSCI 103` for `CSCI 103L`), so the script repoints them at the real course codes; without that, almost every course would import as an unknown-prerequisite warning. Only terms USC currently publishes will work, which is usually the next two or three.
 
 ## Validation
 

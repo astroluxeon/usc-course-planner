@@ -104,11 +104,11 @@ public record StarsReport(
         /** Full title, looked up in the course catalog by code. */
         CATALOG,
         /**
-         * Looked up in the catalog, but the catalog's own title is exactly as long as
-         * USC's 60-character title field, so USC may have cut it before we ever saw it
+         * Looked up in the catalog, but the catalog's own title is exactly 60
+         * characters, the length at which some of USC's records are stored cut off
          * (EE 364 arrives from their API as "Probability and Statistics for Engineers
-         * and Computer Scient"). Better than the STARS text and still not provably
-         * whole, so it is shown with the same hint rather than as a correction.
+         * and Computer Scient"). Many 60-character titles are complete, so this means
+         * "possibly shortened": better than the STARS text, not provably whole.
          */
         CATALOG_TRUNCATED,
         /** Comfortably short, so STARS printed it whole. */

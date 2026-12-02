@@ -341,7 +341,7 @@ function ReportResults({
                         className="stars-truncated"
                         title={
                           course.titleSource === 'CATALOG_TRUNCATED'
-                            ? "USC's own course data stores titles in a 60-character field, and this one fills it, so the end may be missing at their end too."
+                            ? "This title is exactly 60 characters in USC's course data, the length at which some of their records are cut off, so the end may be missing at the source."
                             : "STARS shortens long titles to fit its column. This course isn't in the catalog yet, so we couldn't look up the full name."
                         }
                       >

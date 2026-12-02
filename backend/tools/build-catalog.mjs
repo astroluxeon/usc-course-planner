@@ -14,12 +14,12 @@
  * real students means every course USC offers, not a handful. docs/catalog-updates.md
  * already asks for one file per term, so this regenerates that file per term.
  *
- * A caveat worth knowing before trusting the output. USC's API stores course titles
- * in a fixed-width field capped at 60 characters, so a handful of long titles arrive
- * already cut, for example EE 364 as "Probability and Statistics for Engineers and
- * Computer Scient". That is USC's data, not a bug here, and nothing downstream can
- * recover the rest. Titles at exactly the cap are counted and reported at the end so
- * you know how many are affected.
+ * A caveat worth knowing before trusting the output. Some of USC's course records
+ * are stored cut at 60 characters, for example EE 364 as "Probability and Statistics
+ * for Engineers and Computer Scient". Longer titles exist in the same data, so it is
+ * not a universal limit, but nothing downstream can recover a title cut at source.
+ * Titles of exactly 60 characters are counted and reported at the end; some of those
+ * are complete and some are not.
  */
 
 const API = 'https://classes.usc.edu/api';
@@ -29,6 +29,7 @@ const TITLE_CAP = 60;
 // import, so courses USC lists outside it are left out rather than taking the
 // file down with them. Real examples: zero-unit practicums, half-unit
 // internships, and a few 10-to-14-unit courses.
+const MAX_INSTRUCTOR = 120;
 const MIN_UNITS = 1;
 const MAX_UNITS = 8;
 const CONCURRENCY = 4;
@@ -59,6 +60,8 @@ const SECTION_TYPES = {
   discussion: 'DISCUSSION', dis: 'DISCUSSION',
   quiz: 'QUIZ', qz: 'QUIZ',
 };
+
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const DAYS = { mon: 'MON', tue: 'TUE', wed: 'WED', thu: 'THU', fri: 'FRI', sat: 'SAT', sun: 'SUN' };
 
@@ -164,13 +167,22 @@ export function toCourse(raw, withSections = true) {
       if (!Number.isInteger(id) || !type) return [];
       const meetings = (s.schedule ?? []).flatMap((m) => {
         const days = (m.days ?? []).map((d) => DAYS[String(d).slice(0, 3).toLowerCase()]).filter(Boolean);
-        if (!days.length || !m.startTime || !m.endTime) return [];
+        // USC writes "TBA" for a time it has not set yet. The importer needs HH:mm
+        // and a meeting that does not end before it starts, so anything else is
+        // left off the section rather than failing the whole file.
+        if (!days.length || !HH_MM.test(m.startTime ?? '') || !HH_MM.test(m.endTime ?? '')) return [];
+        if (m.endTime < m.startTime) return [];
         return [{ days, start: m.startTime, end: m.endTime }];
       });
-      const instructor = (s.instructors ?? [])
-        .map((i) => tidy(`${i.firstName ?? ''} ${i.lastName ?? ''}`))
-        .filter(Boolean)
-        .join(', ');
+      // sections.instructor is VARCHAR(120). A team-taught section can list more
+      // names than fit, so keep whole names up to the limit instead of cutting one.
+      let instructor = '';
+      for (const name of (s.instructors ?? [])
+        .map((i) => tidy(`${i.firstName ?? ''} ${i.lastName ?? ''}`)).filter(Boolean)) {
+        const next = instructor ? `${instructor}, ${name}` : name;
+        if (next.length > MAX_INSTRUCTOR) break;
+        instructor = next;
+      }
       const section = { id, type, meetings };
       if (instructor) section.instructor = instructor;
       if (Number.isFinite(s.totalSeats)) section.capacity = s.totalSeats;
@@ -218,6 +230,7 @@ export async function main() {
   const byCode = new Map();
   let capped = 0;
   const outOfRange = [];
+  const seenSections = new Set();
   for (const raw of results.flat()) {
     const course = toCourse(raw, withSections);
     if (!course || byCode.has(course.code)) continue;
@@ -225,7 +238,14 @@ export async function main() {
       outOfRange.push(`${course.code} (${course.units}u)`);
       continue;
     }
-    if (course.title.length >= TITLE_CAP) capped++;
+    if (course.title.length === TITLE_CAP) capped++;
+    if (course.sections) {
+      course.sections = course.sections.filter((section) => {
+        if (seenSections.has(section.id)) return false;
+        seenSections.add(section.id);
+        return true;
+      });
+    }
     byCode.set(course.code, course);
   }
 
@@ -265,7 +285,7 @@ export async function main() {
   console.error(`  ${courses.length} courses, ${tags.length} GE tags`);
   console.error(`  ${repointed} prerequisite reference(s) repointed to their suffixed course code`);
   console.error(`  ${danglingPrereqs} prerequisite reference(s) point at courses not offered this term`);
-  console.error(`  ${capped} title(s) are ${TITLE_CAP} characters, USC's own cap, so they may be cut at source`);
+  console.error(`  ${capped} title(s) are exactly ${TITLE_CAP} characters, where some USC records are cut, so they may be incomplete`);
   if (outOfRange.length) {
     console.error(`  ${outOfRange.length} course(s) left out: units outside the ${MIN_UNITS}-${MAX_UNITS}`
       + ' range CourseDataService accepts, e.g. ' + outOfRange.slice(0, 3).join(', '));

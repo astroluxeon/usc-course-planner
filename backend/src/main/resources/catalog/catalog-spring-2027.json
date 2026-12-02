@@ -1208,15 +1208,7 @@
         {
           "id": 14044,
           "type": "DISCUSSION",
-          "meetings": [
-            {
-              "days": [
-                "FRI"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Andreas Simon",
           "capacity": 104
         }
@@ -2568,15 +2560,7 @@
         {
           "id": 40279,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "TUE"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Julie Nyquist",
           "capacity": 10
         }
@@ -2594,15 +2578,7 @@
         {
           "id": 40282,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "TUE"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Julie Nyquist",
           "capacity": 10
         }
@@ -17258,15 +17234,7 @@
         {
           "id": 13549,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "MON"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Jill L McNitt-Gray, Michael Campbell",
           "capacity": 12
         }
@@ -46052,15 +46020,7 @@
         {
           "id": 33606,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "FRI"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Osvaldo Trujillo",
           "capacity": 15
         }
@@ -70881,15 +70841,7 @@
         {
           "id": 36366,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "FRI"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Carin Kreutzer",
           "capacity": 50
         },
@@ -70911,15 +70863,7 @@
         {
           "id": 36346,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "FRI"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Carin Kreutzer",
           "capacity": 25
         }
@@ -77578,7 +77522,7 @@
               "end": "10:50"
             }
           ],
-          "instructor": "Weiming Yuan, Omid Akbari, Ebrahim Zandi, Peter Mullen, Hyungjin Eoh, Brian Luna, Lucio Comai, Kevin Nash, Jing-Hsiung Ou, Paula Cannon, Keigo Machida, Stanley Tahara, Julia Qu, Zhiheng He",
+          "instructor": "Weiming Yuan, Omid Akbari, Ebrahim Zandi, Peter Mullen, Hyungjin Eoh, Brian Luna, Lucio Comai, Kevin Nash",
           "capacity": 75
         }
       ]
@@ -82273,15 +82217,7 @@
         {
           "id": 21432,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "THU"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Lisa Pecot-Hebert",
           "capacity": 3
         },
@@ -89263,15 +89199,7 @@
         {
           "id": 3627,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "FRI"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Deepika Sharma",
           "capacity": 8
         }
@@ -106737,13 +106665,6 @@
               ],
               "start": "12:00",
               "end": "13:50"
-            },
-            {
-              "days": [
-                "THU"
-              ],
-              "start": "TBA",
-              "end": "TBA"
             }
           ],
           "instructor": "Andrew Norman",
@@ -107010,13 +106931,6 @@
               ],
               "start": "12:00",
               "end": "13:50"
-            },
-            {
-              "days": [
-                "TUE"
-              ],
-              "start": "TBA",
-              "end": "TBA"
             }
           ],
           "capacity": 12
@@ -135772,15 +135686,7 @@
         {
           "id": 12597,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "WED"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "capacity": 105
         }
       ]
@@ -135901,30 +135807,14 @@
         {
           "id": 12567,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "TUE"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Carly Lochala",
           "capacity": 15
         },
         {
           "id": 12568,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "TUE"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "instructor": "Carly Lochala",
           "capacity": 13
         },
@@ -155906,16 +155796,7 @@
         {
           "id": 70069,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "MON",
-                "WED"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "capacity": 20
         }
       ]
@@ -155952,15 +155833,7 @@
         {
           "id": 70071,
           "type": "LECTURE",
-          "meetings": [
-            {
-              "days": [
-                "MON"
-              ],
-              "start": "TBA",
-              "end": "TBA"
-            }
-          ],
+          "meetings": [],
           "capacity": 12
         }
       ]

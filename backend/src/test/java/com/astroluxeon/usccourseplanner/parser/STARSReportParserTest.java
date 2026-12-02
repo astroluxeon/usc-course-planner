@@ -201,8 +201,9 @@ class STARSReportParserTest {
     }
 
     /**
-     * USC's own title field is 60 characters wide, so a catalog title that fills it
-     * may already be cut at their end. Showing it as a correction would be a lie.
+     * Some of USC's records are stored cut at 60 characters, so a catalog title of
+     * exactly that length may be missing its end. Showing it as a plain correction
+     * would claim more than we know.
      */
     @Test
     void flagsCatalogTitlesThatFillUscsOwnTitleField() throws IOException {
@@ -217,7 +218,17 @@ class STARSReportParserTest {
         assertThat(ee364.titleSource()).isEqualTo(StarsReport.TitleSource.CATALOG_TRUNCATED);
         assertThat(ee364.titleMayBeTruncated()).isTrue();
         assertThat(report.warnings())
-                .anySatisfy(w -> assertThat(w).contains("60-character title field"));
+                .anySatisfy(w -> assertThat(w).contains("exactly 60 characters"));
+    }
+
+    /** Titles longer than 60 exist in USC's data, so those are evidently whole. */
+    @Test
+    void trustsCatalogTitlesLongerThanSixtyCharacters() throws IOException {
+        String longTitle = "Sustainability in the Environment: Infrastructures, Urban Landscapes, and Buildings";
+        StarsReport report = new STARSReportParser(code -> "EE 364".equals(code) ? longTitle : null)
+                .parse(fixture());
+
+        assertThat(course(report, "EE 364").titleSource()).isEqualTo(StarsReport.TitleSource.CATALOG);
     }
 
     /** A catalog title comfortably short of USC's cap is trustworthy. */

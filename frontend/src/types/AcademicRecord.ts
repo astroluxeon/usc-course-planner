@@ -10,9 +10,9 @@ export type TitleSource =
   /** Full title, looked up in the course catalog by code. */
   | 'CATALOG'
   /**
-   * Found in the catalog, but the catalog's own title fills USC's 60-character
-   * title field, so USC may have cut it upstream. Shown with the same hint as a
-   * STARS-shortened title, because it still cannot be proven complete.
+   * Found in the catalog, but the catalog's title is exactly 60 characters, the
+   * length at which some of USC's own records are stored cut off. Shown with the
+   * same hint as a STARS-shortened title, because it can't be proven complete.
    */
   | 'CATALOG_TRUNCATED'
   /** Comfortably short, so STARS printed it whole. */
