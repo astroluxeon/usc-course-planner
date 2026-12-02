@@ -1,15 +1,11 @@
 import PreferencesForm from '../components/preferences/PreferencesForm'
-import CourseSearch from '../components/courses/CourseSearch'
-import CourseList from '../components/courses/CourseList'
 
 export default function PreferencesPage() {
-  // Provides scheduling preferences and course search on one screen.
+  // Provides scheduling preferences; course search has its own linked screen.
   return (
     <>
-      <h1>Preferences and course search</h1>
+      <h1>Preferences</h1>
       <PreferencesForm />
-      <CourseSearch />
-      <CourseList />
     </>
   )
 }

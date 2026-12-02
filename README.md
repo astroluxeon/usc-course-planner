@@ -19,10 +19,10 @@ in the database guide. The old `DB_USERNAME` / `DB_PASSWORD` overrides are no lo
 From `backend/`, run:
 
 ```powershell
-.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=local,dev'
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'
 ```
 
-On macOS/Linux, use `./mvnw` instead. The `local` profile sets port 8081; all database,
+On macOS/Linux, use `./mvnw` instead. The backend uses port 8080 by default; all database,
 Flyway, Hibernate, repository, and security settings come from the shared configuration.
 The optional `dev` profile adds sample accounts, academic records, preferences, and plans.
 Without `dev`, the startup catalog loader still imports the bundled catalog by default.
@@ -35,8 +35,11 @@ npm run dev
 ```
 
 Open the printed Vite address with `/courses` appended, usually
-`http://localhost:5173/courses`. The development proxy forwards `/api` to
-`http://localhost:8081`. If you change the backend port, update `frontend/vite.config.ts`.
+`http://localhost:5173/courses`, or select **Course search** in the navigation.
+The development proxy forwards `/api` to `http://localhost:8080` by default.
+For another backend port, set `API_PROXY_TARGET` in Vite's terminal before starting it.
+The optional `local` backend profile uses port 8081; pair it with
+`API_PROXY_TARGET=http://localhost:8081`. `VITE_API_BASE_URL` remains available for deployments.
 The proxy is for local development; production needs its own API routing.
 
 ## Search API
@@ -100,6 +103,6 @@ backend-unavailable feedback at `/courses`. The page cancels obsolete requests.
 
 ## Remaining feature work
 
-The direct `/courses` route is available; the sidebar's preferences link still leads to
-its separate screen. Search currently returns all matches without pagination. Other
+Search and preferences have separate links in the sidebar. Search currently returns
+all matches without pagination. Other
 planning screens and API placeholders remain separate feature work.

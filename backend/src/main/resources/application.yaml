@@ -28,6 +28,8 @@ spring:
       hibernate:
         # Store java.util.UUID as CHAR(36) text, matching the users.id column.
         type.preferred_uuid_jdbc_type: CHAR
+        # Bind LocalTime as a wall-clock value, without a JDBC timezone conversion.
+        type.java_time_use_direct_jdbc: true
         jdbc.time_zone: UTC
 
 # Course catalog import on startup (CourseDataService, docs/catalog-updates.md).

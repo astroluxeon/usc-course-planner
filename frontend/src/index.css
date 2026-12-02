@@ -37,3 +37,360 @@ nav a {
 nav a[aria-current='page'] {
   font-weight: bold;
 }
+
+/* Shared form, card, and message styles. Colors follow the GUI design palette:
+   cardinal #990000, gold #FFC72C, background #FBF6F1, borders #E5E7EB, text #374151. */
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.card {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+fieldset {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+  margin: 0;
+  padding: 0.75rem 0;
+}
+
+legend {
+  font-weight: bold;
+  padding: 0 0.25rem 0 0;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+input,
+select {
+  font: inherit;
+  color: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: white;
+}
+
+button,
+.button-link {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #990000;
+  border-radius: 4px;
+  background: #990000;
+  color: white;
+  text-decoration: none;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.button-secondary,
+.button-link {
+  background: white;
+  color: #990000;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.hint {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.error-message {
+  color: #990000;
+  font-weight: bold;
+}
+
+.status-message {
+  color: #166534;
+}
+
+.day-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.day-toggle {
+  flex-direction: row;
+  align-items: center;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: #e8eefc;
+  color: #1e3a8a;
+  font-size: 0.85rem;
+}
+
+.chip-excluded {
+  background: #fde8e8;
+  color: #990000;
+}
+
+.chip button {
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+/* Plan view */
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.plan-summary {
+  display: flex;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.summary-ok {
+  color: #166534;
+}
+
+.summary-error {
+  color: #990000;
+  font-weight: bold;
+}
+
+.calendar-wrapper {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.calendar {
+  display: grid;
+  padding-bottom: 0.75rem;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 0.75rem;
+}
+
+.calendar-day-heading {
+  padding: 0.5rem;
+  text-align: center;
+  font-weight: bold;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.calendar-day-off-label {
+  display: block;
+  font-weight: normal;
+  color: #6b7280;
+}
+
+.calendar-hours,
+.calendar-column {
+  position: relative;
+}
+
+.calendar-hours span {
+  position: absolute;
+  right: 0.4rem;
+  transform: translateY(-50%);
+  color: #6b7280;
+}
+
+.calendar-column {
+  border-left: 1px solid #e5e7eb;
+  background-image: linear-gradient(#e5e7eb 1px, transparent 1px);
+  background-size: 100% 60px;
+}
+
+.calendar-column-off {
+  background-color: #f3f4f6;
+}
+
+.calendar-unavailable,
+.calendar-block {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+.calendar-unavailable {
+  background: repeating-linear-gradient(45deg, #e5e7eb, #e5e7eb 6px, #f3f4f6 6px, #f3f4f6 12px);
+  color: #6b7280;
+}
+
+.calendar-block {
+  display: flex;
+  right: auto;
+  flex-direction: column;
+  border: 1px solid #bfdbfe;
+  background: #dbeafe;
+}
+
+.calendar-block-ge {
+  border-color: #fcd34d;
+  background: #fff4cc;
+}
+
+.calendar-block-minor {
+  border-color: #d8b4fe;
+  background: #f3e8ff;
+}
+
+.calendar-block-elective {
+  border-color: #bbf7d0;
+  background: #dcfce7;
+}
+
+.calendar-block-warning {
+  border: 2px dashed #b45309;
+}
+
+.calendar-block-error {
+  border: 2px solid #990000;
+  z-index: 1;
+}
+
+.tag {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.tag-ge {
+  background: #fff4cc;
+  color: #92400e;
+}
+
+.tag-minor {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.tag-elective {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.issue-list,
+.plan-course-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.issue {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.issue-label {
+  font-weight: bold;
+  margin-right: 0.5rem;
+}
+
+.issue-error .issue-label {
+  color: #990000;
+}
+
+.issue-warning .issue-label {
+  color: #b45309;
+}
+
+.plan-course {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.plan-course-error {
+  border-left: 3px solid #990000;
+  padding-left: 0.5rem;
+}
+
+.plan-course-header,
+.plan-course-meta,
+.alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plan-course-meta {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.plan-course-units {
+  margin-left: auto;
+}
+
+.plan-course-flag {
+  color: #990000;
+  font-weight: bold;
+}
+
+.alternatives {
+  margin-top: 0.5rem;
+}
+
+.alternative-detail {
+  display: block;
+  font-size: 0.75rem;
+}

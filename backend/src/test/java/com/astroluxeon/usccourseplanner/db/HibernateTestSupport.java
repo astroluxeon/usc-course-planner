@@ -46,6 +46,7 @@ final class HibernateTestSupport {
         cfg.setProperty("hibernate.hbm2ddl.auto", schemaAction);
         cfg.setProperty("hibernate.physical_naming_strategy", CamelCaseToUnderscoresNamingStrategy.class.getName());
         cfg.setProperty("hibernate.type.preferred_uuid_jdbc_type", "CHAR");
+        cfg.setProperty("hibernate.type.java_time_use_direct_jdbc", "true");
         cfg.setProperty("hibernate.jdbc.time_zone", "UTC");
         return cfg.buildSessionFactory();
     }
