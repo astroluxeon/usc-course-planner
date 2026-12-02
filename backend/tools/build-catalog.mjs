@@ -81,11 +81,31 @@ function fetchJson(url) {
   });
 }
 
+/** Turns the two failures people actually hit into instructions rather than noise. */
+function explain(message) {
+  if (/self.signed certificate|unable to verify|UNABLE_TO_GET_ISSUER/i.test(message)) {
+    return `${message}\n\n  Node does not trust the certificate it was served. This is usually an old\n`
+      + '  Node with a stale CA list, or a network that inspects TLS (a VPN or campus\n'
+      + '  proxy). Try a current Node first:\n\n'
+      + '      source ~/.nvm/nvm.sh && nvm use 22\n\n'
+      + '  If it still fails, you are behind TLS inspection. Export that root\n'
+      + '  certificate from Keychain Access and point Node at it:\n\n'
+      + '      NODE_EXTRA_CA_CERTS=/path/to/root.pem node backend/tools/build-catalog.mjs 20271\n\n'
+      + '  Do not disable certificate checking to get past this.';
+  }
+  if (/EAI_AGAIN|ENOTFOUND/i.test(message)) {
+    return `${message}\n\n  DNS could not resolve classes.usc.edu. Check the network connection.`;
+  }
+  return message;
+}
+
 async function getJson(url, attempt = 1) {
   try {
     return await fetchJson(url);
   } catch (cause) {
-    if (attempt >= 3) throw new Error(`${url} failed after 3 tries: ${cause.message}`);
+    if (attempt >= 3) {
+      throw new Error(`${url} failed after 3 tries: ${explain(cause.message)}`);
+    }
     await new Promise((r) => setTimeout(r, 400 * attempt));
     return getJson(url, attempt + 1);
   }
