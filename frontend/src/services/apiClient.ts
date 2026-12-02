@@ -28,7 +28,12 @@ async function csrfToken(): Promise<string | null> {
   return readCookie('XSRF-TOKEN')
 }
 
-export async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function apiRequest<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET') {
@@ -43,8 +48,10 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
       headers,
       credentials: 'include',
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     })
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error
     throw new ApiError(0, 'Could not reach the server. Check your connection and try again.')
   }
 
@@ -53,5 +60,16 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
     throw new ApiError(response.status, data?.error ?? `Request failed (HTTP ${response.status}).`)
   }
   if (response.status === 204) return undefined as T
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new ApiError(
+      response.status,
+      'The server did not return JSON. Check that the backend is running and the API proxy points to its port.',
+    )
+  }
   return response.json() as Promise<T>
+}
+
+/** Search requests share the API base, session cookies, and errors, and can cancel obsolete results. */
+export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return apiRequest<T>('GET', path, undefined, signal)
 }

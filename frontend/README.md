@@ -62,7 +62,8 @@ frontend/
 | `/login` | Login |
 | `/register` | Registration |
 | `/stars` | STARS upload and degree tracking |
-| `/preferences` | Preferences and course search |
+| `/preferences` | Scheduling preferences |
+| `/courses` | Course search by keyword, department, and offered term |
 | `/plans/:planId` | Generated or saved schedule calendar |
 | Other URLs | Page not found |
 
