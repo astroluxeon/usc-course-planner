@@ -1,3 +1,6 @@
-// Backend requests for generating, saving, and retrieving plans.
-// Placeholder: add the implementation when the backend API contract is defined.
-export {}
+import type { GeneratePlanRequest, GeneratedPlan } from '../types/Plan'
+import { apiRequest } from './apiClient'
+
+export function generatePlan(request: GeneratePlanRequest): Promise<GeneratedPlan> {
+  return apiRequest<GeneratedPlan>('POST', '/api/plans/generate', request)
+}
