@@ -78,7 +78,7 @@ class PlanGeneratorTest {
     @Test
     void requirementWithOptionsGivesTwoAlternativesAndPrefersWantedCourses() {
         var catalog = catalog(course("A"), course("B"), course("C"), course("D"));
-        var prefs = new PlanningPreferences(null, null, null, null, null, Set.of("C"), Set.of("A"));
+        var prefs = new PlanningPreferences(null, null, null, null, null, Set.of("C"), Set.of("A"), null);
         var in = new PlanningInput(Set.of(), Set.of(), List.of(req("GE", 1, "A", "B", "C", "D")), catalog, prefs);
         var plan = generator.generate(in, new PlanOptions(SPRING_2027, 1));
 
@@ -122,7 +122,7 @@ class PlanGeneratorTest {
     void longestChainIsScheduledFirst() {
         // Two courses per term; A starts the longest chain.
         var catalog = catalog(course("A"), course("B", "A"), course("C", "B"), course("Z1"), course("Z2"));
-        var prefs = new PlanningPreferences(8.0, 8.0, null, null, null, null, null);
+        var prefs = new PlanningPreferences(8.0, 8.0, null, null, null, null, null, null);
         var in = new PlanningInput(Set.of(), Set.of(), List.of(req("R", 5, "A", "B", "C", "Z1", "Z2")), catalog, prefs);
         var plan = generator.generate(in, new PlanOptions(SPRING_2027, 3));
 
@@ -154,14 +154,14 @@ class PlanGeneratorTest {
     @Test
     void invalidUnitPreferencesAreRejected() {
         assertThrows(IllegalArgumentException.class,
-                () -> new PlanningPreferences(20.0, null, null, null, null, null, null));
+                () -> new PlanningPreferences(20.0, null, null, null, null, null, null, null));
         assertThrows(IllegalArgumentException.class, () -> new PlanOptions(SPRING_2027, 0));
         assertThrows(IllegalArgumentException.class, () -> new PlanOptions(20275, 1));
     }
 
     @Test
     void unitLimitsAreClampedToFloorAndCap() {
-        var prefs = new PlanningPreferences(2.0, 30.0, null, null, null, null, null);
+        var prefs = new PlanningPreferences(2.0, 30.0, null, null, null, null, null, null);
         assertEquals(8, prefs.effectiveMinUnits());
         assertEquals(22, prefs.effectiveMaxUnits());
     }

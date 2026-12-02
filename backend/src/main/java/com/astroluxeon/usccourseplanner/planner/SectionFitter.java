@@ -44,7 +44,7 @@ public class SectionFitter {
                     .toList();
             if (preferred.isEmpty()) {
                 warnings.add(new PlanWarning(PlanWarning.Kind.PREFERENCES_RELAXED, course.courseId(), null,
-                        "Every section of " + course.courseId() + " falls on a blocked day or outside your preferred hours."));
+                        "Every section of " + course.courseId() + " falls on a blocked day or time, or outside your preferred hours."));
                 preferred = bundles;
             }
             courseIds.add(course.courseId());
@@ -117,6 +117,11 @@ public class SectionFitter {
             }
             if (prefs.preferredEnd() != null && m.end().isAfter(prefs.preferredEnd())) {
                 return false;
+            }
+            for (MeetingSlot blocked : prefs.unavailableTimes()) {
+                if (m.overlaps(blocked)) {
+                    return false;
+                }
             }
         }
         return true;

@@ -49,7 +49,7 @@ class SectionFitterTest {
 
     @Test
     void blockedDayIsAvoidedWhenPossible() {
-        var prefs = new PlanningPreferences(null, null, Set.of(DayOfWeek.FRIDAY), null, null, null, null);
+        var prefs = new PlanningPreferences(null, null, Set.of(DayOfWeek.FRIDAY), null, null, null, null, null);
         var c = course("C", 4, Set.of(), List.of(
                 lecture("C", "fri", "MWF", "09:00", "09:50"),
                 lecture("C", "tth", "TH", "09:00", "10:20")));
@@ -59,8 +59,20 @@ class SectionFitterTest {
     }
 
     @Test
+    void unavailableTimeIsAvoidedWhenPossible() {
+        var blocked = new MeetingSlot(Set.of(DayOfWeek.TUESDAY), LocalTime.of(8, 0), LocalTime.of(11, 0));
+        var prefs = new PlanningPreferences(null, null, null, null, null, null, null, Set.of(blocked));
+        var c = course("C", 4, Set.of(), List.of(
+                lecture("C", "tth", "TH", "09:00", "10:20"),
+                lecture("C", "mw", "MW", "09:00", "10:20")));
+        var result = fitter.fit(List.of(c), SPRING_2027, prefs);
+
+        assertEquals(List.of("mw"), result.sectionIdsByCourse().get("C"));
+    }
+
+    @Test
     void preferencesAreRelaxedWithWarningWhenNothingFits() {
-        var prefs = new PlanningPreferences(null, null, null, LocalTime.of(10, 0), LocalTime.of(16, 0), null, null);
+        var prefs = new PlanningPreferences(null, null, null, LocalTime.of(10, 0), LocalTime.of(16, 0), null, null, null);
         var c = course("C", 4, Set.of(), List.of(lecture("C", "early", "MW", "08:00", "09:20")));
         var result = fitter.fit(List.of(c), SPRING_2027, prefs);
 

@@ -61,7 +61,7 @@ public class SamplePlanningInputSource implements PlanningInputSource {
                 new OpenRequirement("WRIT", "Writing", RequirementType.GE, List.of("WRIT 150"), 1));
 
         return new PlanningInput(Set.of(), Set.of("CSCI 103"), requirements, catalog,
-                new PlanningPreferences(12.0, 18.0, Set.of(DayOfWeek.FRIDAY), null, null, Set.of(), Set.of()));
+                new PlanningPreferences(12.0, 18.0, Set.of(DayOfWeek.FRIDAY), null, null, Set.of(), Set.of(), Set.of()));
     }
 
     private static void add(Map<String, CatalogCourse> catalog, CatalogCourse c) {
