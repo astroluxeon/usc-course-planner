@@ -1,4 +1,12 @@
-export default function LoadingIndicator() {
+interface LoadingIndicatorProps {
+  label?: string
+}
+
+export default function LoadingIndicator({ label = 'Loading…' }: LoadingIndicatorProps) {
   // Displays feedback while an operation is in progress.
-  return null
+  return (
+    <p className="loading-indicator" role="status">
+      {label}
+    </p>
+  )
 }
