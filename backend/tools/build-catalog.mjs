@@ -279,7 +279,7 @@ export async function main() {
   const { writeFile, mkdir } = await import('node:fs/promises');
   const { dirname } = await import('node:path');
   await mkdir(dirname(outPath), { recursive: true });
-  await writeFile(outPath, `${JSON.stringify({ term, year, tags, courses }, null, 2)}\n`);
+  await writeFile(outPath, `${JSON.stringify({ term, year, completeTerm: withSections, tags, courses }, null, 2)}\n`);
 
   console.error(`\nwrote ${outPath}`);
   console.error(`  ${courses.length} courses, ${tags.length} GE tags`);

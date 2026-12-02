@@ -12,6 +12,7 @@ import com.astroluxeon.usccourseplanner.model.enums.RequirementType;
 import com.astroluxeon.usccourseplanner.model.enums.SectionType;
 import com.astroluxeon.usccourseplanner.model.enums.Term;
 import com.astroluxeon.usccourseplanner.repository.CourseRepository;
+import com.astroluxeon.usccourseplanner.repository.PlanRepository;
 import com.astroluxeon.usccourseplanner.repository.SectionRepository;
 import com.astroluxeon.usccourseplanner.repository.TagRepository;
 import com.astroluxeon.usccourseplanner.service.catalog.CatalogFile;
@@ -54,12 +55,13 @@ class CourseDataServiceTest {
     @EnableJpaRepositories(
             basePackageClasses = CourseRepository.class,
             includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
-                    classes = {CourseRepository.class, SectionRepository.class, TagRepository.class}))
+                    classes = {CourseRepository.class, SectionRepository.class, TagRepository.class, PlanRepository.class}))
     static class CatalogRepositoriesOnly {}
 
     @Autowired CourseRepository courses;
     @Autowired SectionRepository sections;
     @Autowired TagRepository tags;
+    @Autowired PlanRepository plans;
     @Autowired EntityManager em;
 
     CourseDataService service;
@@ -67,7 +69,7 @@ class CourseDataServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CourseDataService(courses, sections, tags, mapper);
+        service = new CourseDataService(courses, sections, tags, plans, mapper);
     }
 
     private CatalogFile sampleFile() throws Exception {

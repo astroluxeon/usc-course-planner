@@ -14,9 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Handles an uploaded STARS report: checks the file, pulls the text out of the PDF,
  * parses it, and fills in the course titles STARS truncated.
  *
- * Nothing is written to the database yet. The AcademicRecord and RecordCourse
- * entities are still placeholders, so this returns the parse result straight to the
- * caller; persisting it is a one-line addition here once those entities exist.
+ * This endpoint returns the parse result without writing it to the database.
+ * AcademicRecord and RecordCourse are JPA entities; mapping attempts and unmet
+ * requirements into the per-user record remains separate integration work.
  */
 @Service
 public class StarsReportService {

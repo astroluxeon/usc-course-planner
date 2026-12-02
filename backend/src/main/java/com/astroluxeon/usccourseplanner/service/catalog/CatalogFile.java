@@ -6,7 +6,17 @@ import java.util.List;
  * Shape of a catalog JSON file (see src/main/resources/catalog/catalog.json
  * and docs/catalog-updates.md). One file = one term's catalog.
  */
-public record CatalogFile(String term, int year, List<TagEntry> tags, List<CourseEntry> courses) {
+public record CatalogFile(String term, int year, List<TagEntry> tags, List<CourseEntry> courses,
+                          Boolean completeTerm) {
+
+    public CatalogFile {
+        completeTerm = Boolean.TRUE.equals(completeTerm);
+    }
+
+    /** Existing files are partial updates: omitted courses/section lists keep their offerings. */
+    public CatalogFile(String term, int year, List<TagEntry> tags, List<CourseEntry> courses) {
+        this(term, year, tags, courses, false);
+    }
 
     public record TagEntry(String name, String description) {}
 

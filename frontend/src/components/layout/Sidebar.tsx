@@ -6,7 +6,8 @@ export default function Sidebar() {
     <nav aria-label="Main navigation">
       <NavLink to="/" end>Saved schedules</NavLink>
       <NavLink to="/stars">STARS upload</NavLink>
-      <NavLink to="/preferences">Preferences and course search</NavLink>
+      <NavLink to="/preferences">Preferences</NavLink>
+      <NavLink to="/courses">Course search</NavLink>
     </nav>
   )
 }

@@ -22,10 +22,12 @@ A student uploads the PDF of their STARS report and gets back a structured recor
 ```
 POST /api/academic-record/stars     multipart/form-data, one part named "file"
 200 -> StarsReport as JSON
-400 -> {"message": "..."}   written for a student to read, not a stack trace
+400 -> {"error": "..."}   written for a student to read, not a stack trace
 ```
 
-Nothing is written to the database yet. `AcademicRecord` and `RecordCourse` are still placeholder classes, so the service returns the parse result straight to the caller. Persisting it is a small addition to `StarsReportService` once those entities exist.
+This upload currently returns the parse result without saving it. `AcademicRecord`
+and `RecordCourse` are JPA entities on master; mapping the parsed attempts and unmet
+requirements into that per-user record remains separate work.
 
 ## What a STARS report looks like
 

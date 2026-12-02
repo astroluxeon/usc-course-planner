@@ -1,6 +1,10 @@
 package com.astroluxeon.usccourseplanner.service;
 
+import com.astroluxeon.usccourseplanner.model.Plan;
+import com.astroluxeon.usccourseplanner.model.User;
+import com.astroluxeon.usccourseplanner.model.enums.Term;
 import com.astroluxeon.usccourseplanner.repository.CourseRepository;
+import com.astroluxeon.usccourseplanner.repository.PlanRepository;
 import com.astroluxeon.usccourseplanner.repository.SectionRepository;
 import com.astroluxeon.usccourseplanner.repository.TagRepository;
 import com.astroluxeon.usccourseplanner.service.catalog.ImportResult;
@@ -8,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import tools.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 
 import java.io.InputStream;
 
@@ -32,10 +37,12 @@ class GeneratedCatalogImportTest {
     @Autowired CourseRepository courses;
     @Autowired SectionRepository sections;
     @Autowired TagRepository tags;
+    @Autowired PlanRepository plans;
+    @Autowired EntityManager em;
 
     @Test
     void theGeneratedSpringCatalogImportsCleanly() throws Exception {
-        CourseDataService service = new CourseDataService(courses, sections, tags, new ObjectMapper());
+        CourseDataService service = new CourseDataService(courses, sections, tags, plans, new ObjectMapper());
 
         ImportResult result;
         try (InputStream in = getClass().getResourceAsStream("/catalog/catalog-spring-2027.json")) {
@@ -48,5 +55,47 @@ class GeneratedCatalogImportTest {
         // Suffixes survive: the lab-and-GE course a STARS row for PHYS 151 resolves to.
         assertThat(courses.findById("PHYS 151LG")).isPresent();
         assertThat(courses.findByCodeStartingWith("MUSC 200")).hasSize(1);
+    }
+
+    @Test
+    void upgradesTheExistingSampleCatalogAndPlansThenReimportsWithoutChanges() throws Exception {
+        CourseDataService service = new CourseDataService(courses, sections, tags, plans, new ObjectMapper());
+        try (InputStream in = getClass().getResourceAsStream("/catalog/catalog.json")) {
+            service.importCatalog(in);
+        }
+        em.flush();
+        User student = new User("catalog-upgrade@usc.edu", "{noop}test");
+        em.persist(student);
+        Plan plan = new Plan(student.getId(), "Existing sample plan", Term.SPRING, 2027);
+        plan.addSection(sections.findById(29905).orElseThrow());
+        plans.saveAndFlush(plan);
+        Long planId = plan.getId();
+        em.clear();
+
+        ImportResult result;
+        try (InputStream in = getClass().getResourceAsStream("/catalog/catalog-spring-2027.json")) {
+            result = service.importCatalog(in);
+        }
+        em.flush();
+        em.clear();
+        assertThat(result.sectionsRemoved()).isGreaterThanOrEqualTo(4);
+        assertThat(sections.count()).isEqualTo(8223);
+        assertThat(sections.findById(29905).orElseThrow().getCourse().getCode()).isEqualTo("CSCI 104L");
+        assertThat(sections.findById(29901).orElseThrow().getCourse().getCode()).isEqualTo("CSCI 507");
+        Plan saved = plans.findById(planId).orElseThrow();
+        assertThat(saved.isNeedsReview()).isTrue();
+        assertThat(saved.getSections()).isEmpty();
+        Long meetingId = sections.findById(29905).orElseThrow().getMeetingTimes().getFirst().getId();
+
+        ImportResult repeated;
+        try (InputStream in = getClass().getResourceAsStream("/catalog/catalog-spring-2027.json")) {
+            repeated = service.importCatalog(in);
+        }
+        em.flush();
+        em.clear();
+        assertThat(repeated.coursesCreated()).isZero();
+        assertThat(repeated.sectionsRemoved()).isZero();
+        assertThat(repeated.warnings()).isEmpty();
+        assertThat(sections.findById(29905).orElseThrow().getMeetingTimes().getFirst().getId()).isEqualTo(meetingId);
     }
 }

@@ -1,6 +1,7 @@
 {
   "term": "SPRING",
   "year": 2027,
+  "completeTerm": true,
   "tags": [
     {
       "name": "GE-20",
