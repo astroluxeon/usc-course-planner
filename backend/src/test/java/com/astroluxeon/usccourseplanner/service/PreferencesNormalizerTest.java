@@ -248,13 +248,18 @@ class PreferencesNormalizerTest {
                 "'  csci   104l ', CSCI 104L",
                 "WRIT150, WRIT 150",
                 "math 225, MATH 225",
+                // USC stacks its suffix letters, so one is not enough.
+                "IR 101xgw, IR 101XGW",
+                "phys-151Lg, PHYS 151LG",
+                "musc200mgw, MUSC 200MGW",
+                "ACCT 410x, ACCT 410X",
         })
         void normalizesToTheCatalogFormat(String raw, String expected) {
             assertThat(PreferencesNormalizer.courseId(raw)).isEqualTo(expected);
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"", "   ", "hello", "CSCI", "201", "CSCI 20", "CSCI 2011", "C 201", "CSCI 201LL"})
+        @ValueSource(strings = {"", "   ", "hello", "CSCI", "201", "CSCI 20", "CSCI 2011", "C 201", "CSCI 201LLLLL"})
         void rejectsThingsThatAreNotCourseIds(String raw) {
             assertThatThrownBy(() -> PreferencesNormalizer.courseId(raw))
                     .isInstanceOf(InvalidPreferencesException.class)
