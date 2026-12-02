@@ -11,10 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.stereotype.Component;
 
-/** Placeholder data until the real catalog and STARS records exist. */
-@Component
+/** Made-up Spring 2027 data for tests and demos. */
 public class SamplePlanningInputSource implements PlanningInputSource {
 
     static final int SAMPLE_TERM = 20271; // Spring 2027

@@ -2,10 +2,8 @@ package com.astroluxeon.usccourseplanner.controller;
 
 import com.astroluxeon.usccourseplanner.planner.GeneratePlanRequest;
 import com.astroluxeon.usccourseplanner.planner.GeneratedPlan;
+import com.astroluxeon.usccourseplanner.service.CurrentUserService;
 import com.astroluxeon.usccourseplanner.service.PlanService;
-import java.util.Map;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,19 +14,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlanController {
 
     private final PlanService planService;
+    private final CurrentUserService currentUserService;
 
-    public PlanController(PlanService planService) {
+    public PlanController(PlanService planService, CurrentUserService currentUserService) {
         this.planService = planService;
+        this.currentUserService = currentUserService;
     }
 
     @PostMapping("/generate")
     public GeneratedPlan generate(@RequestBody GeneratePlanRequest request) {
-        // TODO: pass the user id once auth exists.
-        return planService.buildPlan(null, request);
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
-        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        return planService.buildPlan(currentUserService.requireUserId(), request);
     }
 }
