@@ -50,6 +50,96 @@ class BackendCohesionIntegrationTest {
     @Autowired AcademicRecordRepository records;
     @Autowired CourseDataService imports;
     @Autowired DatabasePlanningInputSource planning;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private void psychologyWithLab() {
+        if (courses.existsById("PSYC 100LG")) return;
+        Course course = new Course("PSYC 100LG");
+        course.setTitle("Introduction to Psychology"); course.setUnits(4); course.setDepartment("PSYC");
+        Section lecture = new Section(910101); lecture.setType(SectionType.LECTURE);
+        lecture.setTerm(Term.SPRING); lecture.setYear(2027);
+        lecture.addMeetingTime(new MeetingTime(DayOfWeek.MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), "Test"));
+        Section lab = new Section(910102); lab.setType(SectionType.LAB); lab.setTerm(Term.SPRING); lab.setYear(2027);
+        lab.addMeetingTime(new MeetingTime(DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), "Test"));
+        course.addSection(lecture); course.addSection(lab); courses.saveAndFlush(course);
+    }
+
+    @Test
+    void legacyMixedCaseCreditIsRecognizedAndReuploadDoesNotDuplicateItsDatabaseKey() throws Exception {
+        psychologyWithLab();
+        Client student = register();
+        AcademicRecord legacy = new AcademicRecord(student.id());
+        legacy.setCourses(List.of(new RecordCourse("PSYC 100Lg", CourseStatus.COMPLETED)));
+        Long id = records.saveAndFlush(legacy).getId();
+        mvc.perform(student.request(get("/api/academic-record/eligibility").param("courseId", "PSYC 100LG")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recordedStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.eligible").value(false));
+        assertThat(planning.load(student.id()).completedCourseIds()).contains("PSYC 100LG");
+        upload(student);
+        upload(student);
+        assertThat(records.findByUserId(student.id()).orElseThrow().getId()).isEqualTo(id);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM record_courses WHERE record_id = ? AND UPPER(course_code) = ?",
+                Integer.class, id, "PSYC 100LG")).isEqualTo(1);
+        mvc.perform(student.request(post("/api/plans/check")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"courses\":[{\"courseId\":\"PSYC 100LG\",\"sections\":[{\"sectionId\":\"910101\"},{\"sectionId\":\"910102\"}]}]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.issues[?(@.kind == 'ALREADY_RECORDED')]").isNotEmpty());
+        Client fresh = register(); upload(fresh);
+        mvc.perform(fresh.request(get("/api/academic-record"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.courses[?(@.courseId == 'PSYC 100LG')].status").value("COMPLETED"));
+    }
+
+    @Test
+    void incompleteSectionBundlesRemainDraftsUntilEveryComponentIsSelected() throws Exception {
+        psychologyWithLab();
+        Client student = register(); records.saveAndFlush(new AcademicRecord(student.id()));
+        long id = save(student, saveBody("Incomplete psychology", List.of(910101), false));
+        mvc.perform(student.request(get("/api/plans/" + id))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.check.valid").value(false))
+                .andExpect(jsonPath("$.check.issues[?(@.kind == 'MISSING_SECTION_COMPONENT')].message")
+                        .value(org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("LAB"))));
+        mvc.perform(student.request(put("/api/plans/" + id)).contentType(MediaType.APPLICATION_JSON)
+                        .content(saveBody("Complete psychology", List.of(910101, 910102), false)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.check.valid").value(true));
+        mvc.perform(student.request(delete("/api/plans/" + id + "/sections/910102")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.check.valid").value(false))
+                .andExpect(jsonPath("$.check.issues[?(@.kind == 'MISSING_SECTION_COMPONENT')]").isNotEmpty());
+    }
+
+    @Test
+    void onlyOnePublishedCurrentOrNextSemesterCanBeGeneratedOrSaved() throws Exception {
+        Client student = register(); records.saveAndFlush(new AcademicRecord(student.id()));
+        Course farFuture = new Course("TEST 909"); farFuture.setTitle("Future course"); farFuture.setUnits(4);
+        Section future = new Section(910401); future.setType(SectionType.LECTURE); future.setTerm(Term.FALL); future.setYear(2027);
+        farFuture.addSection(future); courses.saveAndFlush(farFuture);
+        mvc.perform(get("/api/courses/terms")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].termCode").value(20271));
+        mvc.perform(student.request(post("/api/plans/generate")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startTerm\":20271,\"numTerms\":2}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("one published semester")));
+        mvc.perform(student.request(post("/api/plans/generate")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startTerm\":20273}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(student.request(post("/api/plans")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Future\",\"term\":\"FALL\",\"year\":2027,\"sectionIds\":[910401]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/courses/TEST 909/sections").param("term", "FALL").param("year", "2027"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/courses/TEST 909")).andExpect(status().isOk()).andExpect(jsonPath("$.sections").isEmpty());
+        mvc.perform(student.request(post("/api/plans/generate")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startTerm\":20271}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.terms.length()").value(1));
+    }
+
+    @Test
+    void historicalPlansAreRetainedButAreNotOfferedAsCurrentSchedulePreviews() throws Exception {
+        Client student = register();
+        Plan old = plans.saveAndFlush(new Plan(student.id(), "Past semester", Term.FALL, 2025));
+        mvc.perform(student.request(get("/api/plans"))).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(student.request(get("/api/plans/current"))).andExpect(status().isNoContent());
+        mvc.perform(student.request(get("/api/plans/" + old.getId()))).andExpect(status().isBadRequest());
+        assertThat(plans.findById(old.getId())).isPresent();
+        mvc.perform(student.request(delete("/api/plans/" + old.getId()))).andExpect(status().isNoContent());
+    }
 
     private record Client(UUID id, MockHttpSession session, Cookie csrf) {
         AbstractMockHttpServletRequestBuilder<?> request(AbstractMockHttpServletRequestBuilder<?> request) {

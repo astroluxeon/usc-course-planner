@@ -20,7 +20,12 @@ final class Fixtures {
     }
 
     static CatalogCourse course(String id, String... prereqs) {
-        return new CatalogCourse(id, id, 4, List.of(prereqs), Set.of(), Set.of(), List.of());
+        return new CatalogCourse(id, id, 4, List.of(prereqs), Set.of(), Set.of(),
+                List.of(new CourseSection(id + "-lecture", id, SPRING_2027, SectionType.LECTURE, List.of(), "Staff")));
+    }
+
+    static CatalogCourse course(String id, double units) {
+        return new CatalogCourse(id, id, units, List.of(), Set.of(), Set.of(), course(id).sections());
     }
 
     static CatalogCourse course(String id, double units, Set<Term> terms, List<CourseSection> sections,

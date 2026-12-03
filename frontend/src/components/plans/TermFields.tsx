@@ -1,26 +1,26 @@
 import { useId } from 'react'
 import type { Term } from '../../types/enums'
-import { seasonLabel, terms } from '../../utils/termUtils'
+import { termLabel, termNumbers } from '../../utils/termUtils'
+import type { PublishedTerm } from '../../hooks/usePublishedTerms'
 
-export default function TermFields({ term, year, onTerm, onYear }: {
+export default function TermFields({ term, year, onChange, options }: {
   term: Term
   year: string
-  onTerm: (value: Term) => void
-  onYear: (value: string) => void
+  onChange: (value: PublishedTerm) => void
+  options: PublishedTerm[]
 }) {
   const termId = useId()
   return (
     <>
       <div className="planner-field">
-        <label htmlFor={termId}>Term</label>
-        <select id={termId} value={term} onChange={event => onTerm(event.target.value as Term)}>
-          {terms.map(value => <option key={value} value={value}>{seasonLabel(value)}</option>)}
+        <label htmlFor={termId}>Semester</label>
+        <select id={termId} value={Number(year) * 10 + termNumbers[term]} onChange={event => {
+          const selected = options.find(option => option.termCode === Number(event.target.value))
+          if (selected) onChange(selected)
+        }}>
+          {options.map(value => <option key={value.termCode} value={value.termCode}>{termLabel(value)}</option>)}
         </select>
       </div>
-      <label>
-        Year
-        <input type="number" min={1900} max={2200} required value={year} onChange={event => onYear(event.target.value)} />
-      </label>
     </>
   )
 }

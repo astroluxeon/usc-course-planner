@@ -25,6 +25,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import({PlanService.class, CurrentUserService.class})
 class PlanControllerTest {
 
+    @MockitoBean
+    private com.astroluxeon.usccourseplanner.service.PublishedTermService terms;
+
     private static final UUID USER_ID = UUID.fromString("11111111-2222-3333-4444-555555555555");
     private static final AuthenticatedUser STUDENT = new AuthenticatedUser(USER_ID, "trojan@usc.edu", null);
 

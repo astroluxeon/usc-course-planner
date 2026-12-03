@@ -34,7 +34,7 @@ export default function PlanCourseList({
                 </span>
               )}
               {course.sections.length === 0 ? (
-                <p className="muted">Tentative suggestion · No section selected</p>
+                <p className="muted">No section selected</p>
               ) : (
                 <ul className="planner-list">
                   {course.sections.map(section => (

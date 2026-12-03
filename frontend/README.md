@@ -41,14 +41,18 @@ In PowerShell, set `$env:API_PROXY_TARGET = 'http://localhost:8081'` before runn
 | `/courses` | Course search by keyword, department, and offered term |
 | `/courses/:courseCode` | Catalog details, section offerings, and eligibility |
 | `/plans/new` | Build a schedule by choosing catalog sections |
-| `/plans/generate` | Preview, edit, and save generated schedules by term |
+| `/plans/generate` | Generate, edit, and save one published semester's schedule |
 | `/plans/:planId` | Reload, edit, review, or delete a saved schedule |
 | Other URLs | Page not found |
 
 Guests can browse the catalog and keep preferences for the current tab. Sign in to
 upload a STARS report, check eligibility, sync preferences, and manage schedules.
 
-To generate schedules, upload a STARS PDF and choose the starting term and number
-of terms. Each term opens as an editable preview. Select actual catalog sections
-to save that term. Courses that have no selected sections remain in the preview.
+To generate a schedule, upload a STARS PDF and select one of the published semesters
+offered by the backend. Only the current semester and the next semester are eligible,
+and only after their section data has been imported. There are no multi-semester or
+unpublished future previews. The generator only returns courses with assigned sections.
+Choose a section for every listed component (lecture, lab, discussion, quiz) before
+applying a manual selection. A saved schedule that loses a component is marked as
+an incomplete draft by the live checker until its selections are repaired.
 You can also start a manual schedule from the home page or a course detail page.

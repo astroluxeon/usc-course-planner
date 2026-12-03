@@ -48,7 +48,6 @@ export interface GeneratedPlan {
 
 export interface GeneratePlanRequest {
   startTerm: number
-  numTerms?: number // defaults to 1
 }
 
 export interface SavePlanRequest {

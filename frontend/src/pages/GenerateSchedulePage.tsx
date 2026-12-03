@@ -11,17 +11,16 @@ import { errorMessage } from '../services/apiClient'
 import { generatePlan } from '../services/planApi'
 import type { GeneratedPlan } from '../types/Plan'
 import { generatedCourses } from '../utils/scheduleUtils'
-import { nextTerm, termLabel, termNumbers } from '../utils/termUtils'
+import { termLabel } from '../utils/termUtils'
+import { usePublishedTerms } from '../hooks/usePublishedTerms'
 
 export default function GenerateSchedulePage() {
-  const [{ term: initialTerm, year: initialYear }] = useState(nextTerm)
-  const [term, setTerm] = useState(initialTerm)
-  const [year, setYear] = useState(String(initialYear))
-  const [numTerms, setNumTerms] = useState('1')
+  const { terms, termsError } = usePublishedTerms()
+  const [selectedCode, setSelectedCode] = useState<number>()
+  const selectedTerm = terms?.find(item => item.termCode === selectedCode) ?? terms?.[0]
   const [hasRecord, setHasRecord] = useState<boolean>()
   const [recordError, setRecordError] = useState('')
   const [generated, setGenerated] = useState<{ plan: GeneratedPlan; revision: number }>()
-  const [activeTerm, setActiveTerm] = useState<number>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const { preferences, preferencesError } = useSchedulePreferences()
@@ -36,13 +35,12 @@ export default function GenerateSchedulePage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (pending) return
+    if (pending || !selectedTerm) return
     setPending(true)
     setError('')
     try {
-      const plan = await generatePlan({ startTerm: Number(year) * 10 + termNumbers[term], numTerms: Number(numTerms) })
+      const plan = await generatePlan({ startTerm: selectedTerm.termCode })
       setGenerated(previous => ({ plan, revision: (previous?.revision ?? 0) + 1 }))
-      setActiveTerm(plan.terms[0]?.termCode)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -55,25 +53,26 @@ export default function GenerateSchedulePage() {
     <>
       <div className="page-heading">
         <div>
-          <h1>Generate schedules</h1>
-          <p>Choose a starting term and preview suggestions based on your STARS record and saved preferences.</p>
+          <h1>Generate a schedule</h1>
+          <p>Choose one published semester. Your schedule uses its available sections, your STARS record, and saved preferences.</p>
         </div>
         <Link to="/preferences">Edit preferences</Link>
       </div>
-      <ErrorMessage message={preferencesError || recordError} />
+      <ErrorMessage message={preferencesError || recordError || termsError} />
+      {!terms && !termsError && <LoadingIndicator label="Loading published semesters…" />}
+      {terms?.length === 0 && <p className="notice">No section data is loaded for the current or next semester. Schedules will be available after the catalog is published and imported.</p>}
       {hasRecord === undefined && !recordError && <LoadingIndicator label="Loading your academic record…" />}
       {hasRecord === false && (
         <p className="notice">Upload your <Link to="/stars">STARS report</Link> to generate schedules, or <Link to="/plans/new">build one manually</Link>.</p>
       )}
-      {hasRecord && (
+      {hasRecord && selectedTerm && terms && (
         <form className="panel form-stack" onSubmit={submit}>
           <fieldset className="planner-fields" disabled={pending}>
-            <TermFields term={term} year={year} onTerm={setTerm} onYear={setYear} />
-            <label>Number of terms<input type="number" min={1} max={12} required value={numTerms}
-              onChange={event => setNumTerms(event.target.value)} /></label>
+            <TermFields term={selectedTerm.term} year={String(selectedTerm.year)} options={terms}
+              onChange={value => setSelectedCode(value.termCode)} />
             <button className="button primary">{pending ? 'Generating…' : plan ? 'Regenerate' : 'Generate'}</button>
           </fieldset>
-          {plan && <p className="muted">Regenerating replaces your unsaved previews.</p>}
+          {plan && <p className="muted">Regenerating replaces this unsaved preview.</p>}
           <ErrorMessage message={error} />
         </form>
       )}
@@ -86,24 +85,13 @@ export default function GenerateSchedulePage() {
         </section>
       )}
       {plan && plan.terms.length === 0 && <p className="notice">No schedules could be generated for these settings.</p>}
-      {plan && plan.terms.length > 0 && (
-        <section className="form-stack" aria-label="Generated schedules">
-          <div className="split-heading">
-            <h2>Schedule previews</h2>
-            {plan.terms.length > 1 && (
-              <div className="planner-field">
-                <label htmlFor="preview-term">Preview term</label>
-                <select id="preview-term" value={activeTerm} onChange={event => setActiveTerm(Number(event.target.value))}>
-                  {plan.terms.map(item => <option key={item.termCode} value={item.termCode}>{termLabel(item)}</option>)}
-                </select>
-              </div>
-            )}
-          </div>
-          {plan.terms.map(item => (
-            <ScheduleEditor key={`${generated.revision}:${item.termCode}`} active={item.termCode === activeTerm}
-              initialTerm={item.term} initialYear={item.year} initialCourses={generatedCourses(item)}
-              generated preferences={preferences} />
-          ))}
+      {plan?.terms[0]?.courses.length === 0 && <p className="notice">No eligible courses with complete, conflict-free published sections were found. Review the warnings or build a schedule manually.</p>}
+      {plan && plan.terms.length === 1 && terms && (
+        <section className="form-stack" aria-label="Generated schedule">
+          <h2>{termLabel(plan.terms[0])} schedule preview</h2>
+          <ScheduleEditor key={`${generated.revision}:${plan.terms[0].termCode}`}
+            initialTerm={plan.terms[0].term} initialYear={plan.terms[0].year} initialCourses={generatedCourses(plan.terms[0])}
+            generated preferences={preferences} availableTerms={terms} />
         </section>
       )}
     </>

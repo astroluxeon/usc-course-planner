@@ -70,14 +70,13 @@ interface PickerProps {
   term: Term
   year: number
   selectedIds: string[]
-  allowTentative: boolean
   replacing: boolean
   onApply: (course: CourseDetail, sections: CatalogSection[]) => void
   onCancel: () => void
 }
 
 export default function SectionPicker({
-  code, term, year, disabled, selectedIds, allowTentative, replacing, onApply, onCancel,
+  code, term, year, disabled, selectedIds, replacing, onApply, onCancel,
 }: PickerProps) {
   const selectId = useId()
   const [options, setOptions] = useState<{ course: CourseDetail; sections: CatalogSection[] }>()
@@ -95,11 +94,13 @@ export default function SectionPicker({
   const byType = groupSections(options?.sections ?? [], section => section.type)
   const pickedFor = (type: SectionType) => chosen[type] ?? String(byType.get(type)?.find(section => selectedIds.includes(String(section.sectionId)))?.sectionId ?? '')
   const selected = options?.sections.filter(section => pickedFor(section.type) === String(section.sectionId)) ?? []
+  const missing = [...byType.keys()].filter(type => !pickedFor(type))
+  const complete = byType.size > 0 && missing.length === 0
 
   return (
     <form className="form-stack section-picker" onSubmit={event => {
       event.preventDefault()
-      if (!disabled && options && (selected.length || allowTentative)) onApply(options.course, selected)
+      if (!disabled && options && complete) onApply(options.course, selected)
     }}>
       <div className="split-heading">
         <h3>{replacing ? 'Swap for' : 'Sections for'} {code} · {termLabel({ term, year })}</h3>
@@ -120,10 +121,13 @@ export default function SectionPicker({
               </select>
             </div>
           ))}
-          {(options.sections.length > 0 || allowTentative) && (
-            <button className="button primary" disabled={disabled || (!selected.length && !allowTentative)}>
-              {selected.length ? 'Apply sections' : 'Use as a tentative suggestion'}
+          {options.sections.length > 0 && (
+            <>
+            {missing.length > 0 && <p role="status">Choose a section for each listed component: {missing.map(titleCase).join(', ')}.</p>}
+            <button className="button primary" disabled={disabled || !complete}>
+              Apply sections
             </button>
+            </>
           )}
         </>
       )}

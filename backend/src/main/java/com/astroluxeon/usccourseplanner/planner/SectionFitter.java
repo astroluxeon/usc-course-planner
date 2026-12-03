@@ -31,7 +31,7 @@ public class SectionFitter {
             if (inTerm.isEmpty()) {
                 warnings.add(new PlanWarning(PlanWarning.Kind.SECTION_DATA_UNAVAILABLE, course.courseId(), null,
                         "No sections of " + course.courseId() + " are loaded for term " + termCode
-                                + ". This course is tentative until its schedule is available."));
+                                + ". It was not scheduled."));
                 continue;
             }
             List<List<CourseSection>> bundles = bundles(inTerm).stream()

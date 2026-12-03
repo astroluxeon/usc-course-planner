@@ -36,6 +36,8 @@ export interface ResolvedPlanCourse {
 }
 
 export interface PlanCheckRequest {
+  term?: import('./enums').Term
+  year?: number
   courses: PlanCheckCourse[]
   /** Omit to use the signed-in student's saved preferences. */
   preferences?: PreferencesInput
@@ -44,6 +46,8 @@ export interface PlanCheckRequest {
 export type PlanIssueKind =
   | 'TIME_CONFLICT'
   | 'DUPLICATE_COURSE'
+  | 'MISSING_SECTION_COMPONENT'
+  | 'INVALID_SECTION_SELECTION'
   | 'MISSING_PREREQUISITE'
   | 'ALREADY_RECORDED'
   | 'ACADEMIC_RECORD_MISSING'

@@ -10,11 +10,3 @@ export function seasonLabel(term: Term) {
 export function termLabel({ term, year }: { term: Term; year: number }) {
   return `${seasonLabel(term)} ${year}`
 }
-
-export function nextTerm(now = new Date()): { term: Term; year: number } {
-  const year = now.getFullYear()
-  const month = now.getMonth()
-  if (month < 4) return { term: 'SUMMER', year }
-  if (month < 8) return { term: 'FALL', year }
-  return { term: 'SPRING', year: year + 1 }
-}

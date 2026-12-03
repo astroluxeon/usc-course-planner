@@ -1,8 +1,6 @@
 package com.astroluxeon.usccourseplanner.planner;
 
 import com.astroluxeon.usccourseplanner.model.enums.Term;
-import java.util.ArrayList;
-import java.util.List;
 
 /** USC term codes: YYYYT, T = 1 spring, 2 summer, 3 fall. */
 public final class TermCode {
@@ -26,22 +24,4 @@ public final class TermCode {
         return code / 10;
     }
 
-    /** Skips summer. */
-    public static int nextRegular(int code) {
-        int year = year(code);
-        return switch (term(code)) {
-            case SPRING, SUMMER -> year * 10 + 3;
-            case FALL -> (year + 1) * 10 + 1;
-        };
-    }
-
-    public static List<Integer> sequence(int startTerm, int count) {
-        List<Integer> codes = new ArrayList<>();
-        int code = startTerm;
-        for (int i = 0; i < count; i++) {
-            codes.add(code);
-            code = nextRegular(code);
-        }
-        return codes;
-    }
 }

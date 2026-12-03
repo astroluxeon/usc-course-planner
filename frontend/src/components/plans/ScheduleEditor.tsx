@@ -20,6 +20,7 @@ import PlanIssueList from './PlanIssueList'
 import ScheduleCalendar from './ScheduleCalendar'
 import SectionPicker, { ScheduleCourseSearch } from './SectionPicker'
 import TermFields from './TermFields'
+import type { PublishedTerm } from '../../hooks/usePublishedTerms'
 
 interface EditorProps {
   initialTerm: Term
@@ -28,14 +29,14 @@ interface EditorProps {
   initialSaved?: SavedPlan
   initialCourseCode?: string
   generated?: boolean
-  active?: boolean
+  availableTerms: PublishedTerm[]
   preferences?: Preferences
   onSaved?: (plan: SavedPlan) => void
 }
 
 export default function ScheduleEditor({
   initialTerm, initialYear, initialCourses, initialSaved, initialCourseCode,
-  generated = false, active = true, preferences, onSaved,
+  generated = false, availableTerms, preferences, onSaved,
 }: EditorProps) {
   const navigate = useNavigate()
   const editFormId = useId()
@@ -47,9 +48,11 @@ export default function ScheduleEditor({
   const [courses, setCourses] = useState(() => initialSaved ? savedCourses(initialSaved) : initialCourses ?? [])
   const [lastCheck, setLastCheck] = useState<{
     courses: PlanViewCourse[]
+    term: Term
+    year: number
     result?: PlanCheckResponse
     error?: string
-  } | null>(() => initialSaved ? { courses, result: initialSaved.check } : null)
+  } | null>(() => initialSaved ? { courses, result: initialSaved.check, term: initialSaved.term, year: initialSaved.year } : null)
   const [selection, setSelection] = useState<{ code: string; replace?: string } | null>(
     () => initialCourseCode ? { code: initialCourseCode } : null,
   )
@@ -57,11 +60,10 @@ export default function ScheduleEditor({
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [reviewed, setReviewed] = useState(false)
-  const checked = lastCheck?.courses === courses ? lastCheck : null
   const numericYear = Number(year)
-  const validYear = Number.isInteger(numericYear) && numericYear >= 1900 && numericYear <= 2200
+  const validYear = availableTerms.some(item => item.year === numericYear && item.term === term)
+  const checked = lastCheck?.courses === courses && lastCheck.term === term && lastCheck.year === numericYear ? lastCheck : null
   const sectionIds = planSectionIds(courses)
-  const hasTentative = courses.some(course => course.sections.length === 0)
   const displayedCourses = courses.map((course, index) => {
     const resolved = checked?.result?.courses[index]
     if (!resolved) return course
@@ -75,20 +77,21 @@ export default function ScheduleEditor({
   })
 
   useEffect(() => {
-    if (!active || checked) return
+    if (!validYear || checked) return
     const controller = new AbortController()
     checkPlan({
+      term, year: numericYear,
       courses: courses.map(course => ({
         courseId: course.courseId,
         sections: course.sections.map(section => ({ sectionId: section.sectionId })),
       })),
     }, controller.signal)
-      .then(result => { if (!controller.signal.aborted) setLastCheck({ courses, result }) })
+      .then(result => { if (!controller.signal.aborted) setLastCheck({ courses, result, term, year: numericYear }) })
       .catch(failure => {
-        if (!controller.signal.aborted) setLastCheck({ courses, error: errorMessage(failure) })
+        if (!controller.signal.aborted) setLastCheck({ courses, error: errorMessage(failure), term, year: numericYear })
       })
     return () => controller.abort()
-  }, [active, checked, courses])
+  }, [validYear, checked, courses, term, numericYear])
 
   function beginSelection(code: string, replace?: string) {
     setSelection({ code, replace })
@@ -124,7 +127,7 @@ export default function ScheduleEditor({
     const current = savedCourses(plan)
     setSaved(plan)
     setCourses(current)
-    setLastCheck({ courses: current, result: plan.check })
+    setLastCheck({ courses: current, result: plan.check, term: plan.term, year: plan.year })
     onSaved?.(plan)
   }
 
@@ -154,14 +157,14 @@ export default function ScheduleEditor({
     setCourses(current => current.flatMap(course => {
       if (course.courseId !== courseId) return [course]
       const sections = course.sections.filter(section => section.sectionId !== sectionId)
-      return sections.length || generated ? [{ ...course, sections }] : []
+      return sections.length ? [{ ...course, sections }] : []
     }))
     setSelection(null)
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (action || !name.trim() || !validYear || (hasTentative && sectionIds.length === 0)) return
+    if (action || !name.trim() || !validYear) return
     setAction('save')
     setError('')
     setStatus('')
@@ -215,14 +218,11 @@ export default function ScheduleEditor({
         term={term}
         year={numericYear}
         selectedIds={courses.find(course => course.courseId === selection.code)?.sections.map(section => section.sectionId) ?? []}
-        allowTentative={generated && Boolean(selection.replace)}
         replacing={Boolean(selection.replace && selection.replace !== selection.code)}
         onApply={applySections}
         onCancel={() => setSelection(null)}
       />
     : null
-
-  if (!active) return null
 
   return (
     <div className="form-stack">
@@ -231,7 +231,8 @@ export default function ScheduleEditor({
           <fieldset disabled={busy} className="form-stack">
             <label>Schedule name<input required maxLength={64} value={name} onChange={event => setName(event.target.value)} /></label>
             {canChangeTerm ? (
-              <div className="planner-fields"><TermFields term={term} year={year} onTerm={setTerm} onYear={setYear} /></div>
+              <div className="planner-fields"><TermFields term={term} year={year}
+                onChange={value => { setTerm(value.term); setYear(String(value.year)) }} options={availableTerms} /></div>
             ) : (
               <p className="muted">
                 {termLabel({ term, year: numericYear })}
@@ -250,10 +251,10 @@ export default function ScheduleEditor({
           </fieldset>
         </form>
         <p className="plan-summary">
-          <span>{units} units{hasTentative && ' including tentative courses'}</span>
+          <span>{units} units</span>
           {checked?.result && (
             <span className={checked.result.valid ? 'summary-ok' : 'summary-error'}>
-              {checked.result.valid ? 'No conflicts' : 'Conflicts found'}
+              {checked.result.valid ? 'No conflicts' : 'Schedule needs attention'}
             </span>
           )}
         </p>
@@ -284,11 +285,11 @@ export default function ScheduleEditor({
       <section className="panel form-stack">
         <ErrorMessage message={error} />
         {status && <p className="notice success" role="status">{status}</p>}
-        {hasTentative && <p className="notice">Only selected catalog sections can be saved. Tentative suggestions stay in this preview.</p>}
+        {checked?.result?.valid === false && <p className="notice">This draft has errors. Complete missing components and resolve conflicts before using it as your schedule.</p>}
         <div className="actions">
           <button className="button primary" type="submit" form={editFormId}
-            disabled={busy || !validYear || !name.trim() || (hasTentative && sectionIds.length === 0)}>
-            {action === 'save' ? 'Saving…' : hasTentative ? 'Save selected sections' : 'Save schedule'}
+            disabled={busy || !validYear || !name.trim()}>
+            {action === 'save' ? 'Saving…' : checked?.result?.valid === false ? 'Save draft' : 'Save schedule'}
           </button>
           <Link className="button secondary" to="/preferences">Edit preferences</Link>
           {generated && saved && <Link className="button secondary" to={`/plans/${saved.id}`}>Open saved schedule</Link>}

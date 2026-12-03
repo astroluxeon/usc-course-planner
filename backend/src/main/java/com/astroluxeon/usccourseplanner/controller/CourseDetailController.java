@@ -4,6 +4,8 @@ import com.astroluxeon.usccourseplanner.dto.CourseDetailResponse;
 import com.astroluxeon.usccourseplanner.dto.plan.CatalogSectionResponse;
 import com.astroluxeon.usccourseplanner.model.enums.Term;
 import com.astroluxeon.usccourseplanner.service.CourseDetailService;
+import com.astroluxeon.usccourseplanner.service.PublishedTermService;
+import com.astroluxeon.usccourseplanner.dto.PublishedTermResponse;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,7 +13,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/courses")
 public class CourseDetailController {
     private final CourseDetailService courses;
-    public CourseDetailController(CourseDetailService courses) { this.courses = courses; }
+    private final PublishedTermService terms;
+    public CourseDetailController(CourseDetailService courses, PublishedTermService terms) { this.courses = courses; this.terms = terms; }
+
+    @GetMapping("/terms")
+    public List<PublishedTermResponse> terms() { return terms.available(); }
 
     @GetMapping("/{courseCode}")
     public CourseDetailResponse get(@PathVariable String courseCode) { return courses.get(courseCode); }

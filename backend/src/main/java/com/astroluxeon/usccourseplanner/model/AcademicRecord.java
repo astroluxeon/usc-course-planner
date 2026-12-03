@@ -137,17 +137,17 @@ public class AcademicRecord {
         List<RecordCourse> snapshot = List.copyOf(Objects.requireNonNull(newCourses, "courses"));
         Set<String> ids = new HashSet<>();
         for (RecordCourse course : snapshot) {
-            if (!ids.add(course.getCourseId())) {
+            if (!ids.add(CourseIdentifiers.key(course.getCourseId()))) {
                 throw new IllegalArgumentException("Duplicate record course: " + course.getCourseId());
             }
         }
         Map<String, RecordCourse> existing = new HashMap<>();
         for (RecordCourse course : courses) {
-            existing.put(course.getCourseId(), course);
+            existing.put(CourseIdentifiers.key(course.getCourseId()), course);
         }
         courses.clear();
         for (RecordCourse course : snapshot) {
-            RecordCourse saved = existing.get(course.getCourseId());
+            RecordCourse saved = existing.get(CourseIdentifiers.key(course.getCourseId()));
             if (saved != null && saved != course) {
                 saved.copyFrom(course);
                 courses.add(saved);
@@ -185,7 +185,8 @@ public class AcademicRecord {
     }
 
     public Optional<RecordCourse> findCourse(String courseId) {
-        return courses.stream().filter(c -> c.getCourseId().equals(courseId)).findFirst();
+        String key = CourseIdentifiers.key(courseId);
+        return courses.stream().filter(c -> CourseIdentifiers.key(c.getCourseId()).equals(key)).findFirst();
     }
 
     /** True for COMPLETED or TRANSFERRED courses; in-progress courses don't count yet. */

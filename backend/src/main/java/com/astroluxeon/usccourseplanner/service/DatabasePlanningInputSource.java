@@ -70,7 +70,7 @@ public class DatabasePlanningInputSource implements PlanningInputSource {
         List<Requirement> required = record.getRequired();
         for (int i = 0; i < required.size(); i++) {
             Requirement r = required.get(i);
-            Set<String> options = new LinkedHashSet<>(r.getCourseOptions());
+            Set<String> options = new LinkedHashSet<>(canonicalIds(new LinkedHashSet<>(r.getCourseOptions())));
             if (r.getTag() != null) {
                 courses.findByTags_Name(r.getTag().getName()).forEach(c -> options.add(c.getCode()));
             }
@@ -91,7 +91,7 @@ public class DatabasePlanningInputSource implements PlanningInputSource {
         wanted.addAll(prefs.wantedCourseIds());
         Map<String, CatalogCourse> catalog = loadCatalog(wanted, typesByCourse);
 
-        return new PlanningInput(completed, inProgress, requirements, catalog, prefs);
+        return new PlanningInput(canonicalIds(completed), canonicalIds(inProgress), requirements, catalog, prefs);
     }
 
     private Set<String> canonicalIds(Set<String> ids) {

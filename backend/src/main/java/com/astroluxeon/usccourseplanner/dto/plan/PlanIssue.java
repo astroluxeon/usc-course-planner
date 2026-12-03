@@ -30,6 +30,8 @@ public record PlanIssue(
         TIME_CONFLICT(Severity.ERROR),
         /** The same course appears twice. */
         DUPLICATE_COURSE(Severity.ERROR),
+        MISSING_SECTION_COMPONENT(Severity.ERROR),
+        INVALID_SECTION_SELECTION(Severity.ERROR),
         MISSING_PREREQUISITE(Severity.ERROR),
         ALREADY_RECORDED(Severity.WARNING),
         ACADEMIC_RECORD_MISSING(Severity.WARNING),

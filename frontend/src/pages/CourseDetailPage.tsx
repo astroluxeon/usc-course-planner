@@ -90,9 +90,10 @@ function CourseDetailView({ courseCode }: { courseCode: string }) {
             <ErrorMessage message={eligibilityError} />
             {eligibility ? (
               <div role="status">
-                <p>{eligibility.eligible ? 'Prerequisites met' : 'Prerequisites missing'}</p>
+                <p>{eligibility.recordedStatus ? 'Already on your academic record'
+                  : eligibility.missingPrerequisiteCourseIds.length > 0 ? 'Prerequisites missing' : 'Prerequisites met'}</p>
                 {eligibility.recordedStatus && <p>On your record as {status[eligibility.recordedStatus].toLowerCase()}.</p>}
-                {eligibility.missingPrerequisiteCourseIds.length > 0 && <p>Still needed: {eligibility.missingPrerequisiteCourseIds.join(', ')}</p>}
+                {!eligibility.recordedStatus && eligibility.missingPrerequisiteCourseIds.length > 0 && <p>Still needed: {eligibility.missingPrerequisiteCourseIds.join(', ')}</p>}
               </div>
             ) : !eligibilityError && <LoadingIndicator label="Checking eligibility…" />}
           </>
