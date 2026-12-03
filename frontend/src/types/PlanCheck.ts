@@ -7,6 +7,7 @@ export interface Meeting {
   days: DayOfWeek[]
   start: string | null
   end: string | null
+  location?: string | null
 }
 
 export interface PlanSection {

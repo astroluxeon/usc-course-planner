@@ -1,3 +1,8 @@
-// Hook for accessing authentication state and account actions.
-// Placeholder: add the implementation when the backend API contract is defined.
-export {}
+import { useContext } from 'react'
+import { AuthContext } from '../context/AuthContext'
+
+export function useAuth() {
+  const auth = useContext(AuthContext)
+  if (!auth) throw new Error('AuthProvider is required.')
+  return auth
+}

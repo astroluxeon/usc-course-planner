@@ -78,3 +78,7 @@ export async function apiRequest<T>(
 export function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return apiRequest<T>('GET', path, undefined, signal)
 }
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+}

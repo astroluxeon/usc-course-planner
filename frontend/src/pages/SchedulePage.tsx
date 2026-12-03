@@ -1,150 +1,66 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import ErrorMessage from '../components/common/ErrorMessage'
 import LoadingIndicator from '../components/common/LoadingIndicator'
-import PlanCourseList from '../components/plans/PlanCourseList'
-import PlanIssueList from '../components/plans/PlanIssueList'
-import ScheduleCalendar from '../components/plans/ScheduleCalendar'
-import { SAMPLE_PLAN } from '../data/samplePlan'
-import { checkPlan } from '../services/planCheckApi'
-import { getPreferences, isNotSignedIn, loadGuestPreferences } from '../services/preferencesApi'
-import type { PlanCheckResponse } from '../types/PlanCheck'
-import type { PlanView, PlanViewCourse } from '../types/PlanView'
-import type { Preferences } from '../types/Preferences'
-
-/** Where the generate flow leaves a plan for this page. Falls back to the sample plan. */
-function loadPlan(planId: string | undefined): PlanView {
-  try {
-    const raw = planId ? sessionStorage.getItem(`plan:${planId}`) : null
-    if (raw) return JSON.parse(raw) as PlanView
-  } catch {
-    // Fall through to the sample.
-  }
-  return SAMPLE_PLAN
-}
-
-/** Replaces a course with one of its alternatives; the old course becomes an alternative so it can be swapped back. */
-function swap(courses: PlanViewCourse[], courseId: string, alternative: PlanViewCourse): PlanViewCourse[] {
-  return courses.map((course) => {
-    if (course.courseId !== courseId) return course
-    const others = course.alternatives.filter((a) => a.courseId !== alternative.courseId)
-    return { ...alternative, alternatives: [{ ...course, alternatives: [] }, ...others] }
-  })
-}
+import ScheduleEditor from '../components/plans/ScheduleEditor'
+import { errorMessage } from '../services/apiClient'
+import { getPlan } from '../services/planApi'
+import { useSchedulePreferences } from '../hooks/useSchedulePreferences'
+import type { SavedPlan } from '../types/Plan'
+import { nextTerm, termLabel, terms } from '../utils/termUtils'
 
 export default function SchedulePage() {
   const { planId } = useParams()
-  return <ScheduleView key={planId ?? 'sample'} planId={planId} />
+  const { search } = useLocation()
+  return planId ? <SavedSchedule key={planId} planId={planId} /> : <NewSchedule key={search} />
 }
 
-function ScheduleView({ planId }: { planId: string | undefined }) {
-  // Remount when the route changes so the previous plan and its checks cannot leak into this one.
-  const [plan] = useState(() => loadPlan(planId))
-  const [courses, setCourses] = useState(plan.courses)
-  const [preferences, setPreferences] = useState<Preferences | null>(null)
-  const [guest, setGuest] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  // The latest check and the course list it was for; a mismatch means a check is in flight.
-  const [check, setCheck] = useState<{
-    courses: PlanViewCourse[]
-    result: PlanCheckResponse | null
-    error: string | null
-  } | null>(null)
+function NewSchedule() {
+  const [params] = useSearchParams()
+  const courseCode = params.get('course')
+  const term = terms.find(value => value === params.get('term'))
+  const year = Number(params.get('year'))
+  const validTerm = term && Number.isInteger(year) && year >= 1900 && year <= 2200
+  const initial = validTerm ? { term, year } : nextTerm()
+  const { preferences, preferencesError } = useSchedulePreferences()
+
+  return (
+    <>
+      <div className="page-heading"><h1>New schedule</h1></div>
+      <ErrorMessage message={preferencesError} />
+      <ScheduleEditor initialTerm={initial.term} initialYear={initial.year}
+        initialCourseCode={courseCode ?? undefined} preferences={preferences} />
+    </>
+  )
+}
+
+function SavedSchedule({ planId }: { planId: string }) {
+  const { state } = useLocation()
+  const [plan, setPlan] = useState<SavedPlan>()
+  const [error, setError] = useState('')
+  const { preferences, preferencesError } = useSchedulePreferences()
 
   useEffect(() => {
-    getPreferences()
-      .then(setPreferences)
-      .catch((e: unknown) => {
-        if (isNotSignedIn(e)) {
-          setGuest(true)
-          setPreferences(loadGuestPreferences())
-        } else {
-          setLoadError(e instanceof Error ? e.message : 'Could not load your preferences.')
-        }
-      })
-  }, [])
-
-  // Re-check after every swap. Signed-in students' saved preferences are applied by the server.
-  useEffect(() => {
-    if (!preferences) return
-    let cancelled = false
-    checkPlan({
-      courses: courses.map(({ courseId, name, units, sections }) => ({ courseId, name, units, sections })),
-      preferences: guest ? preferences : undefined,
-    })
-      .then((result) => {
-        if (!cancelled) setCheck({ courses, result, error: null })
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return
-        const message = isNotSignedIn(e)
-          ? 'Log in to check this schedule for conflicts.'
-          : e instanceof Error
-            ? e.message
-            : 'Could not check this schedule.'
-        setCheck({ courses, result: null, error: message })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [courses, preferences, guest])
-
-  const checking = preferences !== null && check?.courses !== courses
-  const result = check?.courses === courses ? check.result : null
-  const error = loadError ?? (check?.courses === courses ? check.error : null)
-  const issues = result?.issues ?? []
-  const errorCount = issues.filter((i) => i.severity === 'ERROR').length
-  const totalUnits = result?.totalUnits ?? courses.reduce((sum, c) => sum + (c.units ?? 0), 0)
-
-  // The check response fills in names, units and meeting times from the catalog, so a plan that
-  // only has course and section ids can still be drawn. It is in request order; only use it when
-  // it belongs to the current course list.
-  const resolved = check?.courses === courses ? result?.courses : undefined
-  const displayCourses: PlanViewCourse[] = courses.map((course, i) => {
-    const filled = resolved?.[i]
-    if (!filled) return course
-    return { ...course, name: course.name ?? filled.name, units: course.units ?? filled.units, sections: filled.sections }
-  })
+    const controller = new AbortController()
+    getPlan(planId, controller.signal)
+      .then(value => { if (!controller.signal.aborted) setPlan(value) })
+      .catch(failure => { if (!controller.signal.aborted) setError(errorMessage(failure)) })
+    return () => controller.abort()
+  }, [planId])
 
   return (
     <>
       <div className="page-heading">
         <div>
-          <h1>{plan.title}</h1>
-          <p className="plan-summary">
-            <span>{totalUnits} units</span>
-            {checking ? (
-              <span>Checking for conflicts…</span>
-            ) : result ? (
-              <span className={errorCount > 0 ? 'summary-error' : 'summary-ok'}>
-                {errorCount > 0 ? `${errorCount} conflict${errorCount === 1 ? '' : 's'}` : 'No conflicts'}
-              </span>
-            ) : null}
-          </p>
+          <Link to="/">Back to saved schedules</Link>
+          <h1>{plan ? plan.name : 'Saved schedule'}</h1>
+          {plan && <p>{termLabel(plan)}</p>}
         </div>
-        <Link to="/preferences" className="button-link">
-          Edit preferences
-        </Link>
       </div>
-
-      {plan.isSample && (
-        <p className="hint">Showing a sample plan until plan generation is connected to this page.</p>
-      )}
-      <ErrorMessage message={error} />
-      {!preferences && !error && <LoadingIndicator />}
-
-      <ScheduleCalendar
-        courses={displayCourses}
-        issues={issues}
-        unavailableTimes={preferences?.unavailableTimes ?? []}
-        daysOff={preferences?.daysOff ?? []}
-      />
-      <PlanIssueList issues={issues} />
-      <PlanCourseList
-        courses={displayCourses}
-        issues={issues}
-        onSwap={(courseId, alternative) => setCourses((current) => swap(current, courseId, alternative))}
-      />
+      <ErrorMessage message={error || preferencesError} />
+      {!plan && !error && <LoadingIndicator label="Loading your schedule…" />}
+      {plan && state?.saved && <p className="notice success" role="status">Schedule saved.</p>}
+      {plan && <ScheduleEditor initialTerm={plan.term} initialYear={plan.year} initialSaved={plan} preferences={preferences} onSaved={setPlan} />}
     </>
   )
 }
