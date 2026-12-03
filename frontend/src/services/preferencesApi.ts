@@ -4,12 +4,12 @@
 
 import type { Preferences, PreferencesInput } from '../types/Preferences'
 import { EMPTY_PREFERENCES } from '../types/Preferences'
-import { ApiError, apiRequest } from './apiClient'
+import { apiRequest, getJson } from './apiClient'
 
 const GUEST_KEY = 'guestPreferences'
 
-export function getPreferences(): Promise<Preferences> {
-  return apiRequest<Preferences>('GET', '/api/preferences')
+export function getPreferences(signal?: AbortSignal): Promise<Preferences> {
+  return getJson<Preferences>('/api/preferences', signal)
 }
 
 /** Replaces all saved preferences; the response holds the cleaned-up values (sorted, merged). */
@@ -19,10 +19,6 @@ export function savePreferences(input: PreferencesInput): Promise<Preferences> {
 
 export function resetPreferences(): Promise<void> {
   return apiRequest<void>('DELETE', '/api/preferences')
-}
-
-export function isNotSignedIn(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401
 }
 
 export function loadGuestPreferences(): Preferences {

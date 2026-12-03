@@ -23,25 +23,34 @@ public class SavedPlanService {
     private final PlanRepository plans;
     private final SectionRepository sections;
     private final PlanCheckService checks;
+    private final PublishedTermService terms;
 
-    public SavedPlanService(PlanRepository plans, SectionRepository sections, PlanCheckService checks) {
+    public SavedPlanService(PlanRepository plans, SectionRepository sections, PlanCheckService checks, PublishedTermService terms) {
         this.plans = plans;
         this.sections = sections;
         this.checks = checks;
+        this.terms = terms;
     }
 
     @Transactional(readOnly = true)
     public List<SavedPlanResponse> list(UUID userId) {
-        return plans.findByUserIdOrderByUpdatedAtDesc(userId).stream().map(this::response).toList();
+        var available = terms.available().stream().map(t -> t.termCode()).collect(Collectors.toSet());
+        return plans.findByUserIdOrderByUpdatedAtDesc(userId).stream()
+                .filter(p -> available.contains(DatabasePlanningInputSource.termCode(p.getTerm(), p.getYear())))
+                .map(this::response).toList();
     }
 
     @Transactional(readOnly = true)
     public Optional<SavedPlanResponse> current(UUID userId) {
-        return plans.findByUserIdOrderByUpdatedAtDesc(userId).stream().findFirst().map(this::response);
+        return list(userId).stream().findFirst();
     }
 
     @Transactional(readOnly = true)
-    public SavedPlanResponse get(UUID userId, long id) { return response(require(userId, id)); }
+    public SavedPlanResponse get(UUID userId, long id) {
+        Plan plan = require(userId, id);
+        terms.requireAvailable(plan.getTerm(), plan.getYear());
+        return response(plan);
+    }
 
     @Transactional
     public SavedPlanResponse create(UUID userId, SavePlanRequest request) {
@@ -73,6 +82,7 @@ public class SavedPlanService {
     }
 
     private void replace(Plan plan, SavePlanRequest request) {
+        terms.requireAvailable(request.term(), request.year());
         Set<Integer> ids = new HashSet<>(request.sectionIds());
         if (ids.size() != request.sectionIds().size()) throw new IllegalArgumentException("Section IDs must be distinct");
         List<Section> selected = sections.findAllById(ids);
@@ -97,6 +107,6 @@ public class SavedPlanService {
         return new SavedPlanResponse(plan.getId(), plan.getName(), plan.getTerm(), plan.getYear(), plan.totalUnits(),
                 plan.isNeedsReview(), plan.getUpdatedAt(), plan.getSections().stream()
                 .sorted(Comparator.comparing(Section::getId)).map(CatalogSectionResponse::from).toList(),
-                checks.check(new PlanCheckRequest(courses, null), plan.getUserId()));
+                checks.check(new PlanCheckRequest(courses, null, plan.getTerm(), plan.getYear()), plan.getUserId()));
     }
 }

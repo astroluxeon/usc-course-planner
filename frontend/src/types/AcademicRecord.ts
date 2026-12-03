@@ -3,7 +3,7 @@
 // Mirrors the JSON from POST /api/academic-record/stars, which is the Java record
 // StarsReport (backend/src/main/java/.../parser/StarsReport.java). Field names here
 // must stay in step with the field names there.
-import type { CourseStatus, Term } from './enums'
+import type { CourseStatus, RequirementType, Term } from './enums'
 
 /** Where the course title we were given came from. */
 export type TitleSource =
@@ -102,4 +102,35 @@ export interface StarsReport {
 /** True when the title shown for this course may be missing characters off the end. */
 export function titleMayBeTruncated(course: StarsCourse): boolean {
   return course.titleSource === 'STARS_TRUNCATED' || course.titleSource === 'CATALOG_TRUNCATED'
+}
+
+export interface AcademicRecord {
+  id: number
+  major: string | null
+  minor: string | null
+  updatedAt: string
+  courses: {
+    courseId: string
+    status: CourseStatus
+    title: string | null
+    units: number | null
+    term: Term | null
+    year: number | null
+  }[]
+  requirements: {
+    id: number
+    type: RequirementType
+    description: string
+    coursesNeeded: number
+    unitsNeeded: number
+    tag: string | null
+    courseOptions: string[]
+  }[]
+}
+
+export interface CourseEligibility {
+  courseId: string
+  recordedStatus: CourseStatus | null
+  eligible: boolean
+  missingPrerequisiteCourseIds: string[]
 }

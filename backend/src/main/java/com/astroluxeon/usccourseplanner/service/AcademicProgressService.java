@@ -1,6 +1,7 @@
 package com.astroluxeon.usccourseplanner.service;
 
 import com.astroluxeon.usccourseplanner.model.AcademicRecord;
+import com.astroluxeon.usccourseplanner.model.CourseIdentifiers;
 import com.astroluxeon.usccourseplanner.model.RecordCourse;
 import com.astroluxeon.usccourseplanner.model.Requirement;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,7 @@ public class AcademicProgressService {
             candidates.addAll(requirement.getCourseOptions());
         }
         for (RecordCourse course : record.getCourses()) {
-            candidates.remove(course.getCourseId());
+            candidates.removeIf(id -> CourseIdentifiers.key(id).equals(CourseIdentifiers.key(course.getCourseId())));
         }
         return Set.copyOf(candidates);
     }
@@ -50,8 +51,9 @@ public class AcademicProgressService {
             Map<String, ? extends Collection<String>> prerequisitesByCourseId,
             boolean assumeInProgressCompleted) {
         Set<String> candidates = new LinkedHashSet<>(getRemainingRequiredCourseIds(record));
-        candidates.retainAll(prerequisiteService.getEligibleCourseIds(
-                record, prerequisitesByCourseId, assumeInProgressCompleted));
+        Set<String> eligible = prerequisiteService.getEligibleCourseIds(record, prerequisitesByCourseId, assumeInProgressCompleted)
+                .stream().map(CourseIdentifiers::key).collect(java.util.stream.Collectors.toSet());
+        candidates.removeIf(id -> !eligible.contains(CourseIdentifiers.key(id)));
         return Set.copyOf(candidates);
     }
 }

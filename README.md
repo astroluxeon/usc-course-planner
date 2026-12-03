@@ -2,8 +2,8 @@
 
 The backend integrates session authentication, the course catalog/search, STARS upload
 and SQL persistence, academic eligibility, preferences, plan generation/checking, and
-saved schedules. See the [backend API and frontend handoff](docs/backend-feature-cohesion.md)
-for the complete workflow and the remaining frontend integration work.
+saved schedules. See the [API map](docs/backend-feature-cohesion.md) and [frontend routes](frontend/README.md)
+for the complete workflow.
 
 ## Run locally
 
@@ -101,9 +101,3 @@ the generated Spring 2027 catalog (4,241 courses and 8,223 sections).
 From `frontend/`, run `npm run build` and `npm run lint`.
 For UI testing, check loading, combined filters, clear filters, no-match feedback, and
 backend-unavailable feedback at `/courses`. The page cancels obsolete requests.
-
-## Remaining feature work
-
-The frontend UI and its API wiring remain in progress on `feature/frontend` (PR #9).
-The backend handoff document records contract differences that need resolving before
-merging that branch. Search currently returns all matches without pagination.

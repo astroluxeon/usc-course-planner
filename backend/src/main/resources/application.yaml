@@ -40,6 +40,9 @@ catalog:
   files: classpath:catalog/catalog-spring-2027.json
 
 app:
+  scheduling:
+    # Override near USC session boundaries; 0 uses Los Angeles season windows.
+    current-term: ${CURRENT_ACADEMIC_TERM:0}
   cors:
     # Vite dev server. Add deployed frontend origins here rather than in code.
     allowed-origins: http://localhost:5173,http://127.0.0.1:5173

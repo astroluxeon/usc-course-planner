@@ -84,7 +84,8 @@ export default function ScheduleCalendar({ courses, issues, unavailableTimes, da
 
   for (const course of courses) {
     for (const section of course.sections) {
-      for (const meeting of section.meetings ?? []) {
+      if (section.meetings?.length === 0) tba.push(`${course.courseId} (${section.sectionId})`)
+      for (const [index, meeting] of (section.meetings ?? []).entries()) {
         if (!meeting.start || !meeting.end || meeting.days.length === 0) {
           tba.push(`${course.courseId} (${section.sectionId})`)
           continue
@@ -93,10 +94,10 @@ export default function ScheduleCalendar({ courses, issues, unavailableTimes, da
           const { errors, warnings } = flaggedSections(issues, day)
           const list = blocksByDay.get(day) ?? []
           list.push({
-            key: `${section.sectionId}-${day}-${meeting.start}`,
+            key: `${section.sectionId}-${day}-${index}`,
             courseId: course.courseId,
             sectionId: section.sectionId,
-            sectionType: section.type ?? 'LECTURE',
+            sectionType: section.type ?? 'Section',
             requirementType: course.requirementType,
             start: meeting.start,
             end: meeting.end,
@@ -112,7 +113,7 @@ export default function ScheduleCalendar({ courses, issues, unavailableTimes, da
   // Weekdays always; weekend columns only if something is scheduled or blocked then.
   const days = [...WEEKDAYS]
   for (const weekend of ['SATURDAY', 'SUNDAY'] as DayOfWeek[]) {
-    if (blocksByDay.has(weekend) || unavailableTimes.some((t) => t.day === weekend)) days.push(weekend)
+    if (blocksByDay.has(weekend) || daysOff.includes(weekend) || unavailableTimes.some((t) => t.day === weekend)) days.push(weekend)
   }
 
   const allTimes = [

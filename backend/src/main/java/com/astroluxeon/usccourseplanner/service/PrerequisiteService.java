@@ -2,6 +2,7 @@ package com.astroluxeon.usccourseplanner.service;
 
 import com.astroluxeon.usccourseplanner.model.AcademicRecord;
 import com.astroluxeon.usccourseplanner.model.CourseEligibility;
+import com.astroluxeon.usccourseplanner.model.CourseIdentifiers;
 import com.astroluxeon.usccourseplanner.model.RecordCourse;
 import com.astroluxeon.usccourseplanner.model.enums.CourseStatus;
 import org.springframework.stereotype.Service;
@@ -64,21 +65,22 @@ public class PrerequisiteService {
             if (prerequisiteId == null || prerequisiteId.isBlank()) {
                 throw new IllegalArgumentException("Prerequisites must contain nonblank course IDs");
             }
-            CourseStatus status = statuses.get(prerequisiteId);
+            CourseStatus status = statuses.get(CourseIdentifiers.key(prerequisiteId));
             boolean satisfied = status == CourseStatus.COMPLETED || status == CourseStatus.TRANSFERRED
                     || (assumeInProgressCompleted && status == CourseStatus.INPROGRESS);
             if (!satisfied) {
                 missing.add(prerequisiteId);
             }
         }
-        return new CourseEligibility(courseId, statuses.get(courseId), missing);
+        return new CourseEligibility(courseId, statuses.get(CourseIdentifiers.key(courseId)), missing);
     }
 
     private Map<String, CourseStatus> statuses(AcademicRecord record) {
         Objects.requireNonNull(record, "record");
         Map<String, CourseStatus> statuses = new LinkedHashMap<>();
         for (RecordCourse course : record.getCourses()) {
-            statuses.put(course.getCourseId(), course.getCourseStatus());
+            statuses.merge(CourseIdentifiers.key(course.getCourseId()), course.getCourseStatus(),
+                    (old, next) -> old == CourseStatus.INPROGRESS ? next : old);
         }
         return statuses;
     }

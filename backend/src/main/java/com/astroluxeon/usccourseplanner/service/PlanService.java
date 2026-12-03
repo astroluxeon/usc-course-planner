@@ -13,10 +13,12 @@ import org.springframework.stereotype.Service;
 public class PlanService {
 
     private final PlanningInputSource inputSource;
+    private final PublishedTermService terms;
     private final PlanGenerator generator = new PlanGenerator();
 
-    public PlanService(PlanningInputSource inputSource) {
+    public PlanService(PlanningInputSource inputSource, PublishedTermService terms) {
         this.inputSource = inputSource;
+        this.terms = terms;
     }
 
     public GeneratedPlan buildPlan(UUID userId, GeneratePlanRequest request) {
@@ -25,6 +27,7 @@ public class PlanService {
         }
         int numTerms = request.numTerms() == null ? 1 : request.numTerms();
         PlanOptions options = new PlanOptions(request.startTerm(), numTerms);
+        terms.requireAvailable(request.startTerm());
         PlanningInput input = request.input() != null ? request.input() : inputSource.load(userId);
         return generator.generate(input, options);
     }

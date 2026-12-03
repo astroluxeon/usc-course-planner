@@ -39,12 +39,16 @@ public class PlanCheckService {
     private final PreferencesService preferencesService;
     private final PlanCatalogResolver catalogResolver;
     private final PlanAcademicCheckService academicChecks;
+    private final PlanSectionCheckService sectionChecks;
+    private final PublishedTermService terms;
 
     public PlanCheckService(PreferencesService preferencesService, PlanCatalogResolver catalogResolver,
-                            PlanAcademicCheckService academicChecks) {
+                            PlanAcademicCheckService academicChecks, PlanSectionCheckService sectionChecks, PublishedTermService terms) {
         this.preferencesService = preferencesService;
         this.catalogResolver = catalogResolver;
         this.academicChecks = academicChecks;
+        this.sectionChecks = sectionChecks;
+        this.terms = terms;
     }
 
     /**
@@ -52,6 +56,8 @@ public class PlanCheckService {
      * request, else the signed-in student's saved ones (userId may be null).
      */
     public PlanCheckResponse check(PlanCheckRequest request, UUID userId) {
+        if ((request.term() == null) != (request.year() == null)) throw new IllegalArgumentException("term and year must be supplied together.");
+        if (request.term() != null) terms.requireAvailable(request.term(), request.year());
         NormalizedPreferences prefs;
         if (request.preferences() != null) {
             prefs = PreferencesNormalizer.normalize(request.preferences());
@@ -63,6 +69,7 @@ public class PlanCheckService {
         PlanCheckResponse checked = check(catalogResolver.resolve(request.courses()), prefs);
         List<PlanIssue> issues = new ArrayList<>(checked.issues());
         issues.addAll(academicChecks.issues(checked.courses(), userId));
+        issues.addAll(sectionChecks.issues(checked.courses(), request.term(), request.year()));
         issues.sort(Comparator.comparing(PlanIssue::severity).thenComparing(PlanIssue::kind));
         return new PlanCheckResponse(issues.stream().noneMatch(i -> i.severity() == PlanIssue.Severity.ERROR),
                 checked.totalUnits(), checked.minUnits(), checked.maxUnits(), List.copyOf(issues), checked.courses());

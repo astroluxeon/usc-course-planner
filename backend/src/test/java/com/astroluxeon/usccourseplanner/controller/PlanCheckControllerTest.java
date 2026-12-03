@@ -38,6 +38,12 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class PlanCheckControllerTest {
 
     @MockitoBean
+    private com.astroluxeon.usccourseplanner.service.PlanSectionCheckService sectionChecks;
+
+    @MockitoBean
+    private com.astroluxeon.usccourseplanner.service.PublishedTermService terms;
+
+    @MockitoBean
     private com.astroluxeon.usccourseplanner.service.PlanAcademicCheckService academicChecks;
 
     private static final UUID USER_ID = UUID.fromString("11111111-2222-3333-4444-555555555555");

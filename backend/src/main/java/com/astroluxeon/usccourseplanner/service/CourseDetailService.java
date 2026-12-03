@@ -16,8 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CourseDetailService {
     private final CourseRepository courses;
+    private final PublishedTermService terms;
 
-    public CourseDetailService(CourseRepository courses) { this.courses = courses; }
+    public CourseDetailService(CourseRepository courses, PublishedTermService terms) { this.courses = courses; this.terms = terms; }
 
     @Transactional(readOnly = true)
     public CourseDetailResponse get(String code) {
@@ -29,6 +30,7 @@ public class CourseDetailService {
 
     @Transactional(readOnly = true)
     public List<CatalogSectionResponse> sections(String code, Term term, Integer year) {
+        if (term != null && year != null) terms.requireAvailable(term, year);
         return sections(requireCourse(code), term, year);
     }
 
@@ -37,9 +39,11 @@ public class CourseDetailService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
     }
 
-    private static List<CatalogSectionResponse> sections(Course course, Term term, Integer year) {
+    private List<CatalogSectionResponse> sections(Course course, Term term, Integer year) {
+        var available = terms.available().stream().map(t -> t.termCode()).collect(java.util.stream.Collectors.toSet());
         return course.getSections().stream().filter(s -> term == null || s.getTerm() == term)
                 .filter(s -> year == null || s.getYear() == year).map(CatalogSectionResponse::from)
+                .filter(s -> available.contains(DatabasePlanningInputSource.termCode(s.term(), s.year())))
                 .sorted(Comparator.comparingInt(CatalogSectionResponse::year).thenComparing(CatalogSectionResponse::term)
                         .thenComparingInt(CatalogSectionResponse::sectionId)).toList();
     }

@@ -181,7 +181,7 @@ class StarsPersistenceIntegrationTest {
         });
         assertThat(planning.load(client.id()).completedCourseIds()).contains("CSCI 104L");
         mvc.perform(client.request(post("/api/plans/generate")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"startTerm\":20271,\"numTerms\":2}"))
+                        .content("{\"startTerm\":20271,\"numTerms\":1}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.terms").isArray());
     }
 

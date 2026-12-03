@@ -1,5 +1,7 @@
 // Mirrors backend planner records.
 import type { RequirementType, Term } from './enums'
+import type { CatalogSection } from './Section'
+import type { PlanCheckResponse } from './PlanCheck'
 
 export interface PlannedCourse {
   courseId: string
@@ -46,5 +48,24 @@ export interface GeneratedPlan {
 
 export interface GeneratePlanRequest {
   startTerm: number
-  numTerms?: number // defaults to 1
+}
+
+export interface SavePlanRequest {
+  name: string
+  term: Term
+  year: number
+  sectionIds: number[]
+  reviewed?: boolean
+}
+
+export interface SavedPlan {
+  id: number
+  name: string
+  term: Term
+  year: number
+  totalUnits: number
+  needsReview: boolean
+  updatedAt: string
+  sections: CatalogSection[]
+  check: PlanCheckResponse
 }

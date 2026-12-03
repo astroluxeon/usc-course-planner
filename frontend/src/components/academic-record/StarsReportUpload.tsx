@@ -87,9 +87,10 @@ function formatUnits(value: number | null): string {
   return value === null ? '—' : value.toFixed(1).replace(/\.0$/, '')
 }
 
-export default function StarsReportUpload() {
+export default function StarsReportUpload({ onSaved }: { onSaved: () => void }) {
   const [stage, setStage] = useState<Stage>('loading')
   const [percent, setPercent] = useState(0)
+  const [savedFileName, setSavedFileName] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<StarsReport | null>(null)
@@ -120,19 +121,18 @@ export default function StarsReportUpload() {
   }, [])
 
   const start = useCallback((file: File) => {
+    if (uploadRef.current) return
     const problem = validateStarsFile(file)
     setFileName(file.name)
     if (problem) {
       setStage('error')
       setError(problem)
-      setReport(null)
       return
     }
 
     setStage('uploading')
     setPercent(0)
     setError(null)
-    setReport(null)
 
     const upload = uploadStarsReport(file, (next) => {
       setPercent(next)
@@ -144,7 +144,9 @@ export default function StarsReportUpload() {
       .then((parsed) => {
         if (uploadRef.current !== upload) return
         setReport(parsed)
+        setSavedFileName(file.name)
         setStage('done')
+        onSaved()
       })
       .catch((cause: unknown) => {
         if (uploadRef.current !== upload) return
@@ -154,7 +156,7 @@ export default function StarsReportUpload() {
       .finally(() => {
         if (uploadRef.current === upload) uploadRef.current = null
       })
-  }, [])
+  }, [onSaved])
 
   const onDrop = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
@@ -174,9 +176,13 @@ export default function StarsReportUpload() {
     setPercent(0)
     setFileName(null)
     setError(null)
-    setReport(null)
     if (inputRef.current) inputRef.current.value = ''
   }, [])
+
+  function showSaved() {
+    reset()
+    setStage('done')
+  }
 
   const busy = stage === 'uploading' || stage === 'parsing'
 
@@ -201,7 +207,7 @@ export default function StarsReportUpload() {
               if (!busy) setDragging(true)
             }}
             onDragLeave={() => setDragging(false)}
-            onDrop={busy ? undefined : onDrop}
+            onDrop={onDrop}
           >
             <label className="stars-filelabel" htmlFor="stars-file">
               {dragging ? 'Drop it here' : 'Drag your STARS PDF here, or choose a file'}
@@ -239,10 +245,14 @@ export default function StarsReportUpload() {
             >
               <div className="bar-fill" style={{ width: stage === 'parsing' ? '100%' : `${percent}%` }} />
             </div>
-            <button type="button" onClick={reset}>
+            <button type="button" onClick={report ? showSaved : reset}>
               Cancel
             </button>
           </div>
+        )}
+
+        {report && !busy && stage !== 'done' && (
+          <button className="text-button" type="button" onClick={showSaved}>View saved report</button>
         )}
 
         {stage === 'error' && error !== null && (
@@ -258,7 +268,7 @@ export default function StarsReportUpload() {
       </div>
 
       {stage === 'done' && report !== null && (
-        <ReportResults report={report} fileName={fileName} onReset={reset} />
+        <ReportResults report={report} fileName={savedFileName} onReset={reset} />
       )}
     </section>
   )
@@ -342,50 +352,52 @@ function ReportResults({
 
       <h4>Courses</h4>
       {groups.map((group) => (
-        <table className="stars-courses" key={group.key}>
-          <caption>
-            {group.label} <span className="stars-caption-units">{formatUnits(group.units)} units</span>
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Course</th>
-              <th scope="col">Title</th>
-              <th scope="col">Units</th>
-              <th scope="col">Grade</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.courses.map((course) => (
-              <tr key={`${course.termCode}-${course.code}`}>
-                <td>{course.code}</td>
-                <td>
-                  {course.title}
-                  {titleMayBeTruncated(course) && (
-                    <>
-                      {' '}
-                      <abbr
-                        className="stars-truncated"
-                        title={
-                          course.titleSource === 'CATALOG_TRUNCATED'
-                            ? "This title is exactly 60 characters in USC's course data, the length at which some of their records are cut off, so the end may be missing at the source."
-                            : "STARS shortens long titles to fit its column. This course isn't in the catalog yet, so we couldn't look up the full name."
-                        }
-                      >
-                        (shortened)
-                      </abbr>
-                    </>
-                  )}
-                </td>
-                <td>{formatUnits(course.units)}</td>
-                <td>{course.grade}</td>
-                <td>
-                  <span className={STATUS_CLASS[course.status]}>{STATUS_LABELS[course.status]}</span>
-                </td>
+        <div className="stars-table-scroll" key={group.key}>
+          <table className="stars-courses">
+            <caption>
+              {group.label} <span className="stars-caption-units">{formatUnits(group.units)} units</span>
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Course</th>
+                <th scope="col">Title</th>
+                <th scope="col">Units</th>
+                <th scope="col">Grade</th>
+                <th scope="col">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {group.courses.map((course, index) => (
+                <tr key={`${course.code}-${index}`}>
+                  <td>{course.code}</td>
+                  <td>
+                    {course.title}
+                    {titleMayBeTruncated(course) && (
+                      <>
+                        {' '}
+                        <abbr
+                          className="stars-truncated"
+                          title={
+                            course.titleSource === 'CATALOG_TRUNCATED'
+                              ? "This title is exactly 60 characters in USC's course data, the length at which some of their records are cut off, so the end may be missing at the source."
+                              : "STARS shortens long titles to fit its column. This course isn't in the catalog yet, so we couldn't look up the full name."
+                          }
+                        >
+                          (shortened)
+                        </abbr>
+                      </>
+                    )}
+                  </td>
+                  <td>{formatUnits(course.units)}</td>
+                  <td>{course.grade}</td>
+                  <td>
+                    <span className={STATUS_CLASS[course.status]}>{STATUS_LABELS[course.status]}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ))}
 
       {remaining.length > 0 && (

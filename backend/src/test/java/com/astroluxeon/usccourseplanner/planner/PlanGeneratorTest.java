@@ -15,8 +15,7 @@ class PlanGeneratorTest {
 
     @Test
     void unitRequirementChoosesEnoughUnitsInsteadOfTreatingUnitsAsACourseCount() {
-        var catalog = catalog(course("A", 2, Set.of(), List.of()), course("B", 3, Set.of(), List.of()),
-                course("C", 4, Set.of(), List.of()), course("D", 4, Set.of(), List.of()));
+        var catalog = catalog(course("A", 2), course("B", 3), course("C", 4), course("D", 4));
         var req = new OpenRequirement("R", "Technical electives", RequirementType.MAJOR,
                 List.of("A", "B", "C", "D"), 1, 8.0);
         var plan = generator.generate(input(catalog, List.of(req)), new PlanOptions(SPRING_2027, 1));
@@ -41,14 +40,15 @@ class PlanGeneratorTest {
     }
 
     @Test
-    void prerequisiteChainIsSpreadAcrossTerms() {
+    void onlyCurrentlyEligiblePartOfPrerequisiteChainIsScheduled() {
         var catalog = catalog(course("A"), course("B", "A"), course("C", "B"));
         var plan = generator.generate(input(catalog, List.of(req("R", 3, "A", "B", "C"))),
-                new PlanOptions(SPRING_2027, 3));
+                new PlanOptions(SPRING_2027, 1));
 
         assertEquals(List.of("A"), idsIn(plan.terms().get(0)));
-        assertEquals(List.of("B"), idsIn(plan.terms().get(1)));
-        assertEquals(List.of("C"), idsIn(plan.terms().get(2)));
+        assertEquals(1, plan.terms().size());
+        assertTrue(hasWarning(plan, PlanWarning.Kind.NOT_SCHEDULED, "B"));
+        assertTrue(hasWarning(plan, PlanWarning.Kind.NOT_SCHEDULED, "C"));
     }
 
     @Test
@@ -65,10 +65,10 @@ class PlanGeneratorTest {
     void unitLimitIsRespected() {
         var catalog = catalog(course("A"), course("B"), course("C"), course("D"), course("E"), course("F"));
         var plan = generator.generate(input(catalog, List.of(req("R", 6, "A", "B", "C", "D", "E", "F"))),
-                new PlanOptions(SPRING_2027, 2));
+                new PlanOptions(SPRING_2027, 1));
 
         assertEquals(16, plan.terms().get(0).totalUnits()); // 4 x 4 units under the default 18 max
-        assertEquals(8, plan.terms().get(1).totalUnits());
+        assertTrue(hasWarning(plan, PlanWarning.Kind.NOT_SCHEDULED, null));
     }
 
     @Test
@@ -85,13 +85,13 @@ class PlanGeneratorTest {
     @Test
     void missingPrerequisiteIsAddedAndMarked() {
         var catalog = catalog(course("A"), course("B", "A"));
-        var plan = generator.generate(input(catalog, List.of(req("R", 1, "B"))), new PlanOptions(SPRING_2027, 2));
+        var plan = generator.generate(input(catalog, List.of(req("R", 1, "B"))), new PlanOptions(SPRING_2027, 1));
 
         PlannedCourse a = plan.terms().get(0).courses().get(0);
         assertEquals("A", a.courseId());
         assertTrue(a.addedAsPrerequisite());
         assertNull(a.requirementId());
-        assertEquals(List.of("B"), idsIn(plan.terms().get(1)));
+        assertTrue(hasWarning(plan, PlanWarning.Kind.NOT_SCHEDULED, "B"));
     }
 
     @Test
@@ -116,21 +116,21 @@ class PlanGeneratorTest {
     }
 
     @Test
-    void fallOnlyCourseWaitsForFall() {
+    void courseWithoutPublishedSectionsIsNotPreviewed() {
         var catalog = catalog(course("FALLONLY", 4, Set.of(Term.FALL), List.of()));
         var plan = generator.generate(input(catalog, List.of(req("R", 1, "FALLONLY"))),
-                new PlanOptions(SPRING_2027, 2));
+                new PlanOptions(SPRING_2027, 1));
 
         assertTrue(plan.terms().get(0).courses().isEmpty());
-        assertEquals(Term.FALL, plan.terms().get(1).term());
-        assertEquals(List.of("FALLONLY"), idsIn(plan.terms().get(1)));
+        assertEquals(1, plan.terms().size());
+        assertTrue(hasWarning(plan, PlanWarning.Kind.REQUIREMENT_UNSATISFIABLE, null));
     }
 
     @Test
     void prerequisiteCycleIsDroppedWithWarning() {
         var catalog = catalog(course("X", "Y"), course("Y", "X"), course("OK"));
         var plan = generator.generate(input(catalog, List.of(req("R", 3, "X", "Y", "OK"))),
-                new PlanOptions(SPRING_2027, 2));
+                new PlanOptions(SPRING_2027, 1));
 
         assertEquals(List.of("OK"), idsIn(plan.terms().get(0)));
         assertTrue(hasWarning(plan, PlanWarning.Kind.PREREQUISITE_CYCLE, "X"));
@@ -143,11 +143,11 @@ class PlanGeneratorTest {
         var catalog = catalog(course("A"), course("B", "A"), course("C", "B"), course("Z1"), course("Z2"));
         var prefs = new PlanningPreferences(8.0, 8.0, null, null, null, null, null, null);
         var in = new PlanningInput(Set.of(), Set.of(), List.of(req("R", 5, "A", "B", "C", "Z1", "Z2")), catalog, prefs);
-        var plan = generator.generate(in, new PlanOptions(SPRING_2027, 3));
+        var plan = generator.generate(in, new PlanOptions(SPRING_2027, 1));
 
         assertTrue(idsIn(plan.terms().get(0)).contains("A"));
-        assertTrue(idsIn(plan.terms().get(2)).contains("C"));
-        assertFalse(hasWarning(plan, PlanWarning.Kind.NOT_SCHEDULED, null));
+        assertFalse(idsIn(plan.terms().get(0)).contains("C"));
+        assertTrue(hasWarning(plan, PlanWarning.Kind.NOT_SCHEDULED, "C"));
     }
 
     @Test
@@ -187,7 +187,7 @@ class PlanGeneratorTest {
 
     @Test
     void sampleDataProducesAPlanWithSections() {
-        var plan = generator.generate(new SamplePlanningInputSource().load(null), new PlanOptions(SPRING_2027, 3));
+        var plan = generator.generate(new SamplePlanningInputSource().load(null), new PlanOptions(SPRING_2027, 1));
 
         PlannedTerm first = plan.terms().get(0);
         assertFalse(first.courses().isEmpty());
@@ -196,25 +196,24 @@ class PlanGeneratorTest {
                 "every spring 2027 sample course has sections: " + plan.warnings());
         PlannedCourse core = first.courses().stream()
                 .filter(c -> "CSCI-CORE".equals(c.requirementId())).findFirst().orElseThrow();
-        assertEquals(List.of("CSCI 270"), core.alternativeCourseIds());
-        assertTrue(idsIn(plan.terms().get(1)).contains("CSCI 350"));
+        assertEquals(List.of(), core.alternativeCourseIds()); // all available core choices are already needed
+        assertEquals(1, plan.terms().size());
     }
 
     @Test
-    void termCodesSkipSummer() {
-        assertEquals(List.of(20263, 20271, 20273, 20281), TermCode.sequence(20263, 4));
-        assertEquals(20273, TermCode.nextRegular(20272));
+    void multipleSemesterPreviewsAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new PlanOptions(SPRING_2027, 2));
         assertEquals(Term.SPRING, TermCode.term(20271));
     }
 
     @Test
     void generatorIsSafeToCallFromManyThreads() throws Exception {
         var input = new SamplePlanningInputSource().load(null);
-        var expected = generator.generate(input, new PlanOptions(SPRING_2027, 3));
+        var expected = generator.generate(input, new PlanOptions(SPRING_2027, 1));
         try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
             var futures = new java.util.ArrayList<java.util.concurrent.Future<GeneratedPlan>>();
             for (int i = 0; i < 32; i++) {
-                futures.add(pool.submit(() -> generator.generate(input, new PlanOptions(SPRING_2027, 3))));
+                futures.add(pool.submit(() -> generator.generate(input, new PlanOptions(SPRING_2027, 1))));
             }
             for (var f : futures) {
                 assertEquals(expected, f.get());

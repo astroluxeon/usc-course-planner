@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** Builds a multi-term plan; see the technical spec's course suggestion flow. */
+/** Builds a schedule for one published semester using completed/in-progress prerequisite credit. */
 public class PlanGenerator {
 
     static final int ALTERNATIVES_PER_REQUIREMENT = 2;
@@ -43,14 +43,14 @@ public class PlanGenerator {
         done.addAll(input.inProgressCourseIds());
         List<PlanWarning> warnings = new ArrayList<>();
 
-        Map<String, Selection> selected = selectCourses(input, catalog, done, warnings);
+        Map<String, Selection> selected = selectCourses(input, catalog, done, warnings, options.startTerm());
         addMissingPrerequisites(selected, catalog, done, warnings);
         Map<String, List<String>> prereqsInPlan = prerequisitesInPlan(selected);
         removeCycles(selected, prereqsInPlan, warnings);
         Map<String, Integer> chain = chainLengths(prereqsInPlan);
 
-        List<Integer> termCodes = TermCode.sequence(options.startTerm(), options.numTerms());
-        List<List<String>> courseIdsByTerm = pack(selected, prereqsInPlan, chain, termCodes, prefs, warnings);
+        List<Integer> termCodes = List.of(options.startTerm());
+        List<List<String>> courseIdsByTerm = pack(selected, prereqsInPlan, chain, termCodes, prefs, warnings, done);
 
         return new GeneratedPlan(fitSections(selected, courseIdsByTerm, termCodes, prefs, warnings), warnings);
     }
@@ -58,7 +58,7 @@ public class PlanGenerator {
     // 1. Choose courses per requirement
 
     private Map<String, Selection> selectCourses(PlanningInput input, Map<String, CatalogCourse> catalog,
-                                                 Set<String> done, List<PlanWarning> warnings) {
+                                                 Set<String> done, List<PlanWarning> warnings, int termCode) {
         PlanningPreferences prefs = input.preferences();
         Map<String, Selection> selected = new LinkedHashMap<>();
         Set<String> reportedUnknown = new HashSet<>();
@@ -83,7 +83,7 @@ public class PlanGenerator {
                     }
                     continue;
                 }
-                candidates.add(id);
+                if (catalog.get(id).sections().stream().anyMatch(s -> s.termCode() == termCode)) candidates.add(id);
             }
             candidates.sort(Comparator
                     .comparing((String id) -> !selected.containsKey(id))           // already in the plan first
@@ -122,6 +122,11 @@ public class PlanGenerator {
                     warnings.add(new PlanWarning(PlanWarning.Kind.UNKNOWN_COURSE, id, null,
                             id + " was requested but is not in the course catalog."));
                 }
+                return;
+            }
+            if (catalog.get(id).sections().stream().noneMatch(s -> s.termCode() == termCode)) {
+                warnings.add(new PlanWarning(PlanWarning.Kind.SECTION_DATA_UNAVAILABLE, id, null,
+                        id + " has no published sections in the selected semester and was not scheduled."));
                 return;
             }
             selected.put(id, new Selection(catalog.get(id), null, List.of(), false));
@@ -242,7 +247,7 @@ public class PlanGenerator {
 
     private List<List<String>> pack(Map<String, Selection> selected, Map<String, List<String>> prereqsInPlan,
                                     Map<String, Integer> chain, List<Integer> termCodes,
-                                    PlanningPreferences prefs, List<PlanWarning> warnings) {
+                                    PlanningPreferences prefs, List<PlanWarning> warnings, Set<String> done) {
         double maxUnits = prefs.effectiveMaxUnits();
         double minUnits = prefs.effectiveMinUnits();
         Map<String, Integer> placedIn = new HashMap<>();
@@ -254,6 +259,7 @@ public class PlanGenerator {
             List<String> eligible = selected.keySet().stream()
                     .filter(id -> !placedIn.containsKey(id))
                     .filter(id -> selected.get(id).course().offeredIn(term))
+                    .filter(id -> selected.get(id).course().prerequisiteCourseIds().stream().allMatch(done::contains))
                     .filter(id -> prereqsInPlan.get(id).stream()
                             .allMatch(p -> placedIn.containsKey(p) && placedIn.get(p) < termIndex))
                     .sorted(Comparator.comparingInt((String id) -> chain.get(id)).reversed()
@@ -308,9 +314,12 @@ public class PlanGenerator {
                 warnings.addAll(fit.warnings());
                 int termCode = termCodes.get(i);
                 List<PlannedCourse> courses = courseIdsByTerm.get(i).stream()
+                        .filter(fit.sectionIdsByCourse()::containsKey)
                         .map(id -> toPlannedCourse(selected.get(id), fit.sectionIdsByCourse().getOrDefault(id, List.of())))
                         .toList();
                 double total = courses.stream().mapToDouble(PlannedCourse::units).sum();
+                if (total + EPSILON < prefs.effectiveMinUnits()) warnings.add(new PlanWarning(PlanWarning.Kind.BELOW_MIN_UNITS,
+                        null, null, "Only " + formatUnits(total) + " units have complete, conflict-free sections in the selected semester."));
                 terms.add(new PlannedTerm(termCode, TermCode.term(termCode), TermCode.year(termCode), courses, total));
             }
         } catch (InterruptedException e) {

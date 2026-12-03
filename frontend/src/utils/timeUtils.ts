@@ -26,5 +26,9 @@ export function shortDay(day: DayOfWeek): string {
 
 /** "TUESDAY" -> "Tuesday" */
 export function dayName(day: DayOfWeek): string {
-  return day.charAt(0) + day.slice(1).toLowerCase()
+  return titleCase(day)
+}
+
+export function titleCase(value: string): string {
+  return value.charAt(0) + value.slice(1).toLowerCase()
 }

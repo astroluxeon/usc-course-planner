@@ -1,6 +1,6 @@
 # STARS report upload and parsing
 
-A student uploads the PDF of their STARS report and gets back a structured record: their program, their unit totals, every course they've taken or are taking, and what each requirement still needs. That record is what the planner builds a four-year plan from.
+A student uploads the PDF of their STARS report and gets back a structured record: their program, their unit totals, every course they've taken or are taking, and what each requirement still needs. The planner uses that record to build one published semester's schedule.
 
 ## Where things live
 

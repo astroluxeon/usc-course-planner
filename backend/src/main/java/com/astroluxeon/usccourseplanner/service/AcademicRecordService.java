@@ -186,7 +186,7 @@ public class AcademicRecordService {
     private String canonicalCourse(StarsReport.Course course, Map<String, String> canonical) {
         if (!course.uscCourse()) return course.code();
         for (String candidate : course.lookupCandidates()) {
-            Optional<Course> exact = courses.findById(candidate);
+            Optional<Course> exact = courses.findByCodeIgnoreCase(candidate);
             if (exact.isPresent()) {
                 canonical.put(course.code(), exact.get().getCode());
                 return exact.get().getCode();
@@ -197,7 +197,7 @@ public class AcademicRecordService {
 
     private String canonicalCode(String code, Map<String, String> canonical) {
         return canonical.computeIfAbsent(code, value -> {
-            Optional<Course> exact = courses.findById(value);
+            Optional<Course> exact = courses.findByCodeIgnoreCase(value);
             if (exact.isPresent()) return exact.get().getCode();
             Matcher match = CODE.matcher(value);
             if (!match.matches()) return value;

@@ -5,7 +5,6 @@ import LoadingIndicator from '../common/LoadingIndicator'
 import {
   clearGuestPreferences,
   getPreferences,
-  isNotSignedIn,
   loadGuestPreferences,
   resetPreferences,
   saveGuestPreferences,
@@ -13,6 +12,7 @@ import {
 } from '../../services/preferencesApi'
 import type { DayOfWeek, Preferences, PreferencesInput, TimeRange } from '../../types/Preferences'
 import { ALL_DAYS, EMPTY_PREFERENCES } from '../../types/Preferences'
+import { useAuth } from '../../hooks/useAuth'
 import { dayName, formatRange, shortDay } from '../../utils/timeUtils'
 
 /** Form state: numbers stay strings while typing so an empty box means "no preference". */
@@ -71,9 +71,10 @@ const NEW_RANGE: TimeRange = { day: 'MONDAY', start: '08:00', end: '10:00' }
 
 export default function PreferencesForm() {
   // Collects scheduling preferences such as units, days off, and class times.
-  const [form, setForm] = useState<FormState>(toForm(EMPTY_PREFERENCES))
-  const [guest, setGuest] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const { user } = useAuth()
+  const guest = !user
+  const [form, setForm] = useState(() => toForm(guest ? loadGuestPreferences() : EMPTY_PREFERENCES))
+  const [loading, setLoading] = useState(!guest)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -82,27 +83,22 @@ export default function PreferencesForm() {
   const [excludedDraft, setExcludedDraft] = useState('')
 
   useEffect(() => {
-    let cancelled = false
-    getPreferences()
+    if (guest) return
+    const controller = new AbortController()
+    getPreferences(controller.signal)
       .then((p) => {
-        if (!cancelled) setForm(toForm(p))
+        if (!controller.signal.aborted) setForm(toForm(p))
       })
       .catch((e: unknown) => {
-        if (cancelled) return
-        if (isNotSignedIn(e)) {
-          setGuest(true)
-          setForm(toForm(loadGuestPreferences()))
-        } else {
+        if (!controller.signal.aborted) {
           setError(e instanceof Error ? e.message : 'Could not load your preferences.')
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    return () => controller.abort()
+  }, [guest])
 
   function update(changes: Partial<FormState>) {
     setForm((f) => ({ ...f, ...changes }))
@@ -202,7 +198,7 @@ export default function PreferencesForm() {
               inputMode="decimal"
               min={8}
               max={22}
-              step={0.5}
+              step={0.1}
               placeholder="12"
               value={form.minUnits}
               onChange={(e) => update({ minUnits: e.target.value })}
@@ -215,7 +211,7 @@ export default function PreferencesForm() {
               inputMode="decimal"
               min={8}
               max={22}
-              step={0.5}
+              step={0.1}
               placeholder="18"
               value={form.maxUnits}
               onChange={(e) => update({ maxUnits: e.target.value })}

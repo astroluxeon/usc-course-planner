@@ -2,6 +2,7 @@ package com.astroluxeon.usccourseplanner.dto.plan;
 
 import com.astroluxeon.usccourseplanner.dto.preferences.PreferencesRequest;
 import com.astroluxeon.usccourseplanner.model.enums.SectionType;
+import com.astroluxeon.usccourseplanner.model.enums.Term;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -30,7 +31,11 @@ public record PlanCheckRequest(
         @NotNull(message = "courses is required.")
         @Size(max = 40, message = "A plan can have at most 40 courses.")
         List<@Valid @NotNull(message = "courses can't contain an empty entry.") Course> courses,
-        PreferencesRequest preferences) {
+        PreferencesRequest preferences,
+        Term term,
+        Integer year) {
+
+    public PlanCheckRequest(List<Course> courses, PreferencesRequest preferences) { this(courses, preferences, null, null); }
 
     public record Course(
             @NotBlank(message = "Each course needs a courseId.") String courseId,

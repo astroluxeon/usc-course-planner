@@ -1,4 +1,5 @@
-export type Term = 'FALL' | 'SPRING' | 'SUMMER'
+import type { Term } from './enums'
+import type { CatalogSection } from './Section'
 
 export interface CourseSearchResult {
   courseID: string
@@ -13,4 +14,9 @@ export interface CourseSearchFilters {
   query?: string
   department?: string
   term?: Term
+}
+export interface CourseDetail extends Omit<CourseSearchResult, 'offeredTerms'> {
+  prerequisiteCourseIds: string[]
+  tags: string[]
+  sections: CatalogSection[]
 }

@@ -1,11 +1,13 @@
 import { BrowserRouter } from 'react-router'
+import { AuthProvider } from './context/AuthProvider'
 import AppRoutes from './routes/AppRoutes'
 
 export default function App() {
-  // Provides routing for the course planner frontend.
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   )
 }
