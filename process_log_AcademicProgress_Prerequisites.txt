@@ -1,0 +1,474 @@
+# AI-Assisted Development Log
+# USC Course Planner - Academic Progress and Prerequisites
+# Student Name: Zi Chen Cai
+# Date: 2026-12-04
+
+My main responsibilities covered AcademicRecord, RecordCourse, Requirement,
+CourseEligibility, AcademicProgressService, PrerequisiteService, and their tests.
+Related work included Course model changes and reconciliation with the team's
+catalog implementation. STARS PDF parsing, authentication, frontend screens,
+database implementation, and the complete plan generator were separate team work.
+
+================================================================================
+SESSION 1: Representing Academic Progress and Degree Requirements
+================================================================================
+
+PROMPT 1:
+"Represent completed, in-progress, and transferred courses after the STARS report
+has been parsed, using the detailed design and keeping the work within my role."
+
+AI RESPONSE SUMMARY:
+- Read the detailed design and inspect the existing backend skeleton.
+- Use AcademicRecord for the student's major, optional minor, course history,
+  and unmet requirements.
+- Use RecordCourse to associate a course ID with a student-specific CourseStatus.
+- Keep student progress separate from the shared catalog Course object.
+- Validate course IDs and statuses and reject duplicate IDs in the initial model.
+- Copy input collections and expose read-only academic-record collections.
+
+WHAT I LEARNED:
+- A catalog course and a student's completion of that course are different objects.
+- Two students can have different statuses for the same catalog course.
+- Transfer credit must be represented with the credited USC course equivalent
+  before it can satisfy a prerequisite by course ID.
+- Copying a collection prevents the caller from changing a record accidentally
+  through the original input list.
+
+ISSUES ENCOUNTERED:
+- The Course class was still a placeholder during the first implementation.
+- Putting a student's progress directly on a shared Course object would mix
+  personal history with catalog information.
+
+HOW I FIXED IT:
+- Implemented the progress models using course IDs and the existing status enum.
+- Added separate completed, in-progress, and transferred ID queries.
+- Kept the initial services independent of Course's unfinished implementation.
+- Documented that the parser must provide one effective status per canonical ID.
+
+--------------------------------------------------------------------------------
+
+PROMPT 2:
+"Represent degree requirements, including alternative courses and how many courses
+are still needed after STARS parsing."
+
+AI RESPONSE SUMMARY:
+- Give Requirement a requirement type, description, coursesNeeded, and courseOptions.
+- Keep alternatives together within one requirement.
+- Preserve separate requirements as separate obligations.
+- Remove duplicate option IDs and reject invalid counts and blank option IDs.
+- Preserve unresolved requirements even when their course options are not known.
+
+WHAT I LEARNED:
+- One requirement with options A and B and a count of one means A OR B.
+- Two separate requirements for A and B mean both obligations must be addressed.
+- coursesNeeded is the number still needed according to the parsed STARS report.
+- Subtracting completed courses again would count the same progress twice.
+- A list of candidate courses does not prove that every degree requirement is met.
+
+ISSUES ENCOUNTERED:
+- A simple flat list would lose the relationship between alternative courses.
+- Rejecting an unresolved group could hide an unmet requirement from the planner.
+
+HOW I FIXED IT:
+- Stored each requirement's alternatives together with its remaining course count.
+- Kept unresolved groups visible without inventing course choices.
+- Left selection of the required number of distinct options to the plan generator.
+
+CODE SNIPPET USED:
+```java
+this.courseOptions = List.copyOf(new LinkedHashSet<>(courseOptions));
+```
+This was the original domain-model implementation. Later team persistence work
+changed the backing collection while retaining the requirement-group contract.
+
+================================================================================
+SESSION 2: Prerequisite Evaluation and Required-Course Candidates
+================================================================================
+
+PROMPT 3:
+"Determine which courses a student is eligible to take so the result can be used
+for course plan generation later."
+
+AI RESPONSE SUMMARY:
+- Add PrerequisiteService to evaluate a course ID and its prerequisite IDs.
+- Treat the design's flat prerequisite list as AND: every prerequisite is required.
+- Count completed and transferred courses as satisfied prerequisites.
+- Return CourseEligibility with the recorded status and missing prerequisite IDs.
+- Exclude courses already completed, transferred, or in progress from selection.
+- Require known prerequisite metadata instead of treating null as no prerequisites.
+
+WHAT I LEARNED:
+- Eligibility needs both a prerequisite check and a check against the student's
+  existing course record.
+- Reporting missing prerequisites explains why a course was excluded.
+- An explicitly empty prerequisite list and missing catalog information have
+  different meanings.
+- A proposed course cannot satisfy another proposed course's prerequisite simply
+  because both courses are candidates for the same plan.
+
+ISSUES ENCOUNTERED:
+- Returning only a boolean would make exclusions difficult to explain.
+- Recursively treating eligible courses as completed could unlock an entire chain
+  of courses that the student has not actually taken.
+
+HOW I FIXED IT:
+- Checked prerequisites against recorded student progress only.
+- Returned a structured explanation rather than just true or false.
+- Kept self-references and prerequisite cycles blocked without recursive traversal.
+- Rejected null prerequisite lists and omitted unknown catalog entries from
+  the eligible candidate set.
+
+CODE SNIPPET USED:
+```java
+public boolean isEligible() {
+    return recordedStatus == null && missingPrerequisiteCourseIds.isEmpty();
+}
+```
+
+--------------------------------------------------------------------------------
+
+PROMPT 4:
+"Get the eligible courses that satisfy outstanding requirements, without choosing
+the entire semester plan yet."
+
+AI RESPONSE SUMMARY:
+- Add AcademicProgressService to collect course options from unmet requirements.
+- Remove options already present in the student's course record.
+- Intersect the remaining options with prerequisite-eligible catalog courses.
+- Preserve the original requirement groups and coursesNeeded values.
+- Return candidate IDs for the future planner to evaluate further.
+
+WHAT I LEARNED:
+- Required-course candidates are a subset of eligible catalog courses.
+- Shared alternatives should appear once in a candidate set, while their original
+  requirement groups must remain available to the planner.
+- Prerequisite eligibility does not check section availability, time conflicts,
+  unit limits, or whether one course may count toward multiple requirements.
+
+ISSUES ENCOUNTERED:
+- Flattening alternatives could make it look as if every option must be taken.
+- A requirement option might be absent from the supplied catalog metadata.
+
+HOW I FIXED IT:
+- Returned the candidate set separately from the structured requirements.
+- Kept unknown catalog courses out of the eligible result.
+- Documented that the service filters candidates rather than certifying a plan
+  or degree completion.
+
+================================================================================
+SESSION 3: Correcting the In-Progress Completion Assumption
+================================================================================
+
+PROMPT 5:
+"Prerequisite evaluation should assume in-progress courses will be completed or
+passed."
+
+AI RESPONSE SUMMARY:
+- Change every default eligibility entry point to assume in-progress work passes.
+- Apply the same default to evaluate, getEligibleCourseIds, and
+  getEligibleRequiredCourseIds.
+- Retain an explicit false argument for callers that need earned-credit-only checks.
+- Keep the original course status unchanged in the student's record.
+
+WHAT I LEARNED:
+- A future-term planning assumption is different from changing historical data.
+- Consistent defaults matter when multiple methods expose the same business rule.
+- Testing only the high-level filter can miss a different default in a lower-level
+  method used elsewhere.
+
+ISSUES ENCOUNTERED:
+- The first implementation used a conservative default for in-progress work.
+- The initial correction changed required-course filtering but left direct
+  prerequisite evaluation and catalog filtering with a different default.
+
+HOW I FIXED IT:
+- Requested the same projected-pass default across all eligibility methods.
+- Updated regression checks for single-course evaluation and bulk filtering.
+- Checked that an additional genuinely missing prerequisite still blocks a course.
+- Verified that the explicit false override still excludes in-progress credit and
+  that the record continues to report the course as INPROGRESS.
+
+CODE SNIPPET USED:
+```java
+return evaluate(record, courseId, prerequisiteCourseIds, true);
+```
+
+================================================================================
+SESSION 4: Course Scaffolding, Lombok, and Mutable Collections
+================================================================================
+
+PROMPT 6:
+"Scaffold the Course class with String fields for courseName, courseID, department,
+and description; a CourseStatus field for courseStatus; a double for units;
+List<RequirementType> requirementTypes; List<Term> offeredTerms;
+List<String> prerequisiteCourseIDs; and List<Section> sections. Reuse the existing
+enums and add basic getters and setters so the object can be populated with catalog
+data later. Keep catalog loading and prerequisite evaluation in their services."
+
+AI RESPONSE SUMMARY:
+- Add the design's course information, status, requirement types, offered terms,
+  units, prerequisite IDs, description, and sections to the original scaffold.
+- Reuse the existing enum types and retain a class that can support the existing
+  Section scaffold.
+- Add accessors without implementing catalog loading or plan generation.
+- Compile the backend before committing the scaffold.
+
+WHAT I LEARNED:
+- A scaffold establishes the shape of a model without implementing every feature
+  that will eventually use it.
+- Shared model changes need to follow the agreed design because other roles
+  depend on the same class.
+
+ISSUES ENCOUNTERED:
+- The catalog implementation was not available when the scaffold was created.
+- The original design's field names would later need reconciliation with the
+  catalog contributor's persisted model.
+
+HOW I FIXED IT:
+- Kept the initial Course change limited to fields and accessors.
+- Later reconciled it with the authoritative catalog model instead of maintaining
+  duplicate representations of the same catalog data.
+
+--------------------------------------------------------------------------------
+
+PROMPT 7:
+"For the Course class, use Lombok getters and setters."
+
+AI RESPONSE SUMMARY:
+- Replace manual Course accessors with Lombok @Getter and @Setter.
+- Reuse the project's existing Lombok dependency and annotation processor.
+- Inspect the compiled class to confirm that expected accessor methods exist.
+- Preserve custom behavior when later combining Lombok with the catalog model.
+
+WHAT I LEARNED:
+- Lombok generates routine accessors at compile time.
+- Lombok getters and setters do not replace custom relationship helpers.
+- A class can use Lombok accessors while retaining explicit constructors and
+  methods that implement actual behavior.
+
+ISSUES ENCOUNTERED:
+- Manually written accessors added repeated code to a simple model scaffold.
+
+HOW I FIXED IT:
+- Used @Getter and @Setter and removed the repeated accessors.
+- Confirmed the generated methods through compilation and javap inspection.
+
+--------------------------------------------------------------------------------
+
+PROMPT 8:
+"Replace List.of() in Course with mutable lists. Can the lists be initialized in
+a constructor, and do I need an explicit constructor?"
+
+AI RESPONSE SUMMARY:
+- Explain that List.of() creates an immutable list, although a setter can replace
+  the field's reference.
+- Initialize Course collections with new ArrayList<>() to support add and remove.
+- Explain that field initialization and initialization inside a constructor are
+  both valid approaches.
+- Explain Java's implicit no-argument constructor and when it is no longer provided.
+
+WHAT I LEARNED:
+- Replacing a list through a setter and modifying that list in place are different.
+- An uninitialized reference field defaults to null until something assigns it.
+- Initializing lists at declaration gives each Course its own usable collection.
+- Once a custom constructor is declared, a no-argument constructor must be supplied
+  explicitly or generated if another caller or JPA needs one.
+
+ISSUES ENCOUNTERED:
+- The original List.of() defaults would reject calls such as getSections().add(...).
+- A list left null until a later setter call would require callers to avoid using
+  it before population.
+
+HOW I FIXED IT:
+- Replaced the four original Course list defaults with new ArrayList<>().
+- Kept the collection fields declared using the List interface.
+- Later retained mutable collections and @NoArgsConstructor in the reconciled
+  JPA Course model.
+
+CODE SNIPPET USED:
+```java
+private List<Section> sections = new ArrayList<>();
+```
+
+================================================================================
+SESSION 5: Integrating Academic Progress with the Course Catalog
+================================================================================
+
+PROMPT 9:
+"Integrate the academic-progress and prerequisite services with the shared course
+catalog. Use the catalog's course codes and prerequisite relationships to provide
+the eligibility services with consistent course data. Preserve the Course entity's
+constructors and section helpers while retaining Lombok getters and setters, and
+add an integration test that checks eligible required courses using imported
+catalog data. Keep the integration work on the academic-progress feature branch."
+
+AI RESPONSE SUMMARY:
+- Incorporate the shared catalog model into the academic-progress feature branch.
+- Use the catalog's JPA Course entity and its code, title, prerequisite, tag,
+  and section relationships as the shared source of catalog information.
+- Preserve Course(String code), addSection, and removeSection alongside Lombok
+  @Getter, @Setter, and @NoArgsConstructor.
+- Keep optional planning metadata transient and student-specific progress in RecordCourse.
+- Build the eligibility input from canonical course codes such as CSCI 104L.
+- Align serialization and test configuration with Spring Boot 4, then verify the
+  catalog-to-progress flow with an integration regression check.
+
+WHAT I LEARNED:
+- Integration requires agreement on shared model fields, identifiers, and which
+  component owns each piece of information.
+- Reusing the catalog's course codes and prerequisite relationships avoids
+  maintaining separate representations that could diverge.
+- Course IDs must agree between parsed records and catalog prerequisites.
+- JPA annotations, Lombok-generated methods, and custom relationship helpers can
+  coexist in the same class.
+- A merge into my feature branch is different from merging my PR into master.
+
+ISSUES ENCOUNTERED:
+- The original Course scaffold and the persisted catalog model used different
+  field names and representations of prerequisites.
+- Academic records and catalog data needed consistent course identifiers for
+  prerequisite matching.
+- The combined code and test setup needed compatible Spring Boot 4 imports.
+- The isolated H2 integration test needed schema generation for catalog entities.
+
+HOW I FIXED IT:
+- Aligned the Course scaffold with the shared catalog entity while retaining
+  Lombok accessors, constructors, and section helpers.
+- Converted catalog prerequisite relationships into the ID-based map accepted
+  by the eligibility services.
+- Used tools.jackson imports and the Spring Boot 4 DataJpaTest package for the
+  integrated build and test environment.
+- Enabled create-drop schema generation and disabled Flyway in the isolated
+  catalog test configuration, without changing production settings for that test.
+- Tested imported catalog prerequisites against AcademicProgressService, including
+  in-progress completion assumptions and the explicit opt-out.
+
+CODE SNIPPET USED:
+```java
+var prerequisites = courses.findAll().stream().collect(Collectors.toMap(
+        Course::getCode,
+        course -> course.getPrerequisites().stream().map(Course::getCode).toList()));
+```
+
+================================================================================
+SESSION 6: Verification and Integration Boundaries
+================================================================================
+
+PROMPT 10:
+"Verify the academic-progress and prerequisite behavior and check that the catalog
+integration preserves it."
+
+AI RESPONSE SUMMARY:
+- Run focused model and service tests independently of unfinished application setup.
+- Check course statuses, alternative requirements, duplicate input, missing
+  prerequisites, unknown catalog data, prerequisite chains, and in-progress defaults.
+- Add catalog integration coverage after the Course reconciliation.
+- Report focused test results separately from full application-context results.
+
+WHAT I LEARNED:
+- Passing focused tests does not prove that the entire Spring application starts.
+- A prerequisite chain needs tests that prevent unearned courses from unlocking
+  later courses in the same proposed semester.
+- Tests should verify that planning does not mutate the parsed progress record.
+- Database test configuration should be isolated from production configuration.
+
+ISSUES ENCOUNTERED:
+- Initial full-suite validation failed because no datasource was configured.
+- After the catalog reconciliation, the full-suite context test instead reached
+  RequirementRepository and failed because Requirement was not yet a managed entity.
+- These were application-integration limitations at those stages, not evidence
+  that the focused prerequisite tests had failed.
+
+HOW I FIXED IT:
+- Ran AcademicRecordTest, PrerequisiteServiceTest, and AcademicProgressServiceTest:
+  20 tests passed with no failures or errors in the initial feature sessions.
+- After catalog reconciliation, added CourseDataServiceTest to the focused command:
+  28 tests passed with no failures or errors.
+- The corresponding full-suite run had 29 tests: 28 passed and contextLoads errored.
+- Recorded the remaining integration issue rather than reporting the full suite
+  as successful. Later team persistence work was outside these historical results.
+
+CODE SNIPPET USED:
+```powershell
+.\mvnw.cmd -B -ntp "-Dtest=AcademicRecordTest,PrerequisiteServiceTest,AcademicProgressServiceTest,CourseDataServiceTest" test
+```
+
+================================================================================
+SESSION 7: Review and Pull Request Handoff
+================================================================================
+
+PROMPT 11:
+"Review the academic-progress and prerequisite implementation and prepare a pull
+request for the team. Summarize the supported behavior, how the services integrate
+with parsed STARS records and catalog data, the test results, and any remaining
+limitations. Create the pull request without merging, closing, or approving it."
+
+AI RESPONSE SUMMARY:
+- Review the progress models, requirement groups, and prerequisite eligibility rules.
+- Explain the default assumption that in-progress courses will pass and the
+  explicit earned-credit-only override.
+- Document the inputs expected from STARS parsing and the shared course catalog.
+- Summarize focused test results and distinguish them from full application readiness.
+- Create PR #3 with a description of the feature and update it after catalog
+  integration so reviewers can assess the combined behavior.
+
+WHAT I LEARNED:
+- A useful pull request explains the resulting behavior and integration contracts,
+  rather than only listing changed files.
+- Reviewers need to understand the planning assumptions and what remains outside
+  the feature's responsibilities.
+- Test results should identify what was verified and any remaining limitations.
+- Preparing a pull request for review is separate from approving or merging it.
+
+ISSUES ENCOUNTERED:
+- The academic-progress feature was one part of a larger application, so the
+  handoff needed to distinguish candidate filtering from complete plan generation.
+- Focused tests passed while the full application-context test still had separate
+  integration issues at those stages.
+- The pull request description needed to reflect the later catalog integration.
+
+HOW I FIXED IT:
+- Documented requirement alternatives, remaining counts, canonical course IDs,
+  and the in-progress prerequisite policy in backend/ACADEMIC_PROGRESS.md.
+- Included the historical focused test results and application-context limitations
+  in the review summary.
+- Updated pull request to describe how imported catalog prerequisites feed the progress
+  services and what the integration regression test checks.
+- Left approval and merging to the review process; did not merge, close, or approve
+  the pull request during those sessions.
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Translating the detailed design into progress models and prerequisite services.
+- Explaining alternative requirements and the risk of counting completed work twice.
+- Making the in-progress completion assumption consistent across all entry points.
+- Reconciling the Course scaffold with another contributor's catalog model.
+- Designing regression checks for prerequisite rules and catalog integration.
+
+Challenges I solved with AI help:
+- Separating a student's course status from shared catalog data.
+- Keeping requirement groups intact while returning a flat candidate set.
+- Distinguishing future-term assumptions from changes to the actual academic record.
+- Understanding immutable lists, mutable lists, constructors, and Lombok accessors.
+- Integrating shared models while preserving custom methods and persistence mappings.
+- Distinguishing focused-test success from full application startup readiness.
+
+What I would do differently:
+- Agree on canonical course IDs and shared model ownership before scaffolding Course.
+- Specify the in-progress completion policy once and test every public entry point.
+- Add a catalog-to-progress integration test earlier in development.
+- Document integration contracts and verification limits earlier for team review.
+
+Key concepts learned:
+- Domain models, per-student status, and shared catalog entities.
+- Requirement alternatives, remaining counts, and candidate filtering.
+- AND prerequisites, projected completion, and explicit policy overrides.
+- Collection mutability, defensive copying, and Java constructor behavior.
+- Lombok, JPA relationships, and Spring Boot test configuration.
+- Review documentation, integration handoff, and pull-request review boundaries.
+
+Time spent: 5 hours
+AI tools used: OpenAI ChatGPT Codex
