@@ -13,7 +13,8 @@ import {
 import type { DayOfWeek, Preferences, PreferencesInput, TimeRange } from '../../types/Preferences'
 import { ALL_DAYS, EMPTY_PREFERENCES } from '../../types/Preferences'
 import { useAuth } from '../../hooks/useAuth'
-import { dayName, formatRange, shortDay } from '../../utils/timeUtils'
+import { dayName, shortDay } from '../../utils/timeUtils'
+import UnavailableTimesCalendar from './UnavailableTimesCalendar'
 
 /** Form state: numbers stay strings while typing so an empty box means "no preference". */
 interface FormState {
@@ -67,8 +68,6 @@ function guestProblem(input: PreferencesInput): string | null {
   return null
 }
 
-const NEW_RANGE: TimeRange = { day: 'MONDAY', start: '08:00', end: '10:00' }
-
 export default function PreferencesForm() {
   // Collects scheduling preferences such as units, days off, and class times.
   const { user } = useAuth()
@@ -78,7 +77,6 @@ export default function PreferencesForm() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
-  const [newRange, setNewRange] = useState<TimeRange>(NEW_RANGE)
   const [preferredDraft, setPreferredDraft] = useState('')
   const [excludedDraft, setExcludedDraft] = useState('')
 
@@ -109,15 +107,6 @@ export default function PreferencesForm() {
     update({
       daysOff: form.daysOff.includes(day) ? form.daysOff.filter((d) => d !== day) : [...form.daysOff, day],
     })
-  }
-
-  function addRange() {
-    if (newRange.start >= newRange.end) {
-      setError('An unavailable time must start before it ends.')
-      return
-    }
-    setError(null)
-    update({ unavailableTimes: [...form.unavailableTimes, newRange] })
   }
 
   function addCourse(list: 'preferredCourses' | 'excludedCourses', raw: string) {
@@ -232,54 +221,15 @@ export default function PreferencesForm() {
         </div>
       </fieldset>
 
-      <fieldset>
+      <fieldset className="unavailable-times-field" disabled={saving}>
         <legend>Unavailable times</legend>
-        {form.unavailableTimes.length > 0 && (
-          <ul className="chip-list">
-            {form.unavailableTimes.map((range, i) => (
-              <li key={`${range.day}-${range.start}-${i}`} className="chip">
-                {shortDay(range.day)} {formatRange(range.start, range.end)}
-                <button
-                  type="button"
-                  aria-label={`Remove ${dayName(range.day)} ${formatRange(range.start, range.end)}`}
-                  onClick={() => update({ unavailableTimes: form.unavailableTimes.filter((_, j) => j !== i) })}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="field-row">
-          <label>
-            Day
-            <select
-              value={newRange.day}
-              onChange={(e) => setNewRange({ ...newRange, day: e.target.value as DayOfWeek })}
-            >
-              {ALL_DAYS.map((day) => (
-                <option key={day} value={day}>
-                  {dayName(day)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            From
-            <input
-              type="time"
-              value={newRange.start}
-              onChange={(e) => setNewRange({ ...newRange, start: e.target.value })}
-            />
-          </label>
-          <label>
-            To
-            <input type="time" value={newRange.end} onChange={(e) => setNewRange({ ...newRange, end: e.target.value })} />
-          </label>
-          <button type="button" className="button-secondary" onClick={addRange}>
-            Add time
-          </button>
-        </div>
+        <UnavailableTimesCalendar
+          ranges={form.unavailableTimes}
+          onChange={(unavailableTimes) => {
+            setError(null)
+            update({ unavailableTimes })
+          }}
+        />
       </fieldset>
 
       <fieldset>
