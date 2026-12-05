@@ -14,6 +14,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,7 @@ import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -194,6 +196,38 @@ class BackendCohesionIntegrationTest {
         MvcResult result = mvc.perform(client.request(post("/api/plans")).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(header().exists("Location")).andReturn();
         return body(result).get("id").asLong();
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "COHESION_TEST_DATABASE_URL", matches = "jdbc:mysql:.*")
+    void mysqlPersistsUtcAuditTimestampsAndOrdersRecentlyEditedPlans() throws Exception {
+        assertThat(jdbc.queryForObject("SELECT @@session.time_zone", String.class)).isEqualTo("+00:00");
+        Client student = register();
+        Instant before = Instant.now();
+        upload(student);
+        long edited = save(student, saveBody("First", List.of(29930), false));
+        long newest = save(student, saveBody("Second", List.of(29930), false));
+        mvc.perform(student.request(get("/api/plans/current"))).andExpect(jsonPath("$.id").value(newest));
+
+        JsonNode updated = body(mvc.perform(student.request(put("/api/plans/" + edited))
+                        .contentType(MediaType.APPLICATION_JSON).content(saveBody("First edited", List.of(29930), false)))
+                .andExpect(status().isOk()).andReturn());
+        JsonNode current = body(mvc.perform(student.request(get("/api/plans/current")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(edited)).andReturn());
+        assertThat(current.get("updatedAt").asText()).isEqualTo(updated.get("updatedAt").asText());
+        mvc.perform(student.request(get("/api/plans/" + edited)))
+                .andExpect(jsonPath("$.sections[0].meetings[0].start").value("14:00"));
+
+        JsonNode record = body(mvc.perform(student.request(get("/api/academic-record")))
+                .andExpect(status().isOk()).andReturn());
+        Instant after = Instant.now();
+        Long planEpoch = jdbc.queryForObject("SELECT FLOOR(UNIX_TIMESTAMP(updated_at)) FROM plans WHERE id = ?", Long.class, edited);
+        Long recordEpoch = jdbc.queryForObject("SELECT FLOOR(UNIX_TIMESTAMP(updated_at)) FROM academic_records WHERE id = ?",
+                Long.class, record.get("id").asLong());
+        assertThat(planEpoch).isBetween(before.getEpochSecond(), after.getEpochSecond());
+        assertThat(recordEpoch).isBetween(before.getEpochSecond(), after.getEpochSecond());
+        assertThat(Instant.parse(current.get("updatedAt").asText()).getEpochSecond()).isEqualTo(planEpoch);
+        assertThat(Instant.parse(record.get("updatedAt").asText()).getEpochSecond()).isEqualTo(recordEpoch);
     }
 
     @Test

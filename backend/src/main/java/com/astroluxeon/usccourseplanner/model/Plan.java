@@ -7,7 +7,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -44,11 +44,11 @@ public class Plan {
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     @Column(name = "needs_review", nullable = false)
     private boolean needsReview;
@@ -113,7 +113,7 @@ public class Plan {
         touch();
     }
 
-    private void touch() { updatedAt = LocalDateTime.now(java.time.Clock.systemUTC()); }
+    private void touch() { updatedAt = Instant.now(); }
 
     public Long getId() { return id; }
     public UUID getUserId() { return userId; }
@@ -125,7 +125,7 @@ public class Plan {
     }
     public Term getTerm() { return term; }
     public int getYear() { return year; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
     public Set<Section> getSections() { return sections; }
 }

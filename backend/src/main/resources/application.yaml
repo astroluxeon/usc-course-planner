@@ -5,9 +5,14 @@ spring:
   # Local default: a MySQL 8 database called usc_course_planner (see docs/database.md).
   # On Render, set SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD instead.
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/usc_course_planner?serverTimezone=UTC}
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/usc_course_planner}
     username: ${SPRING_DATASOURCE_USERNAME:planner}
     password: ${SPRING_DATASOURCE_PASSWORD:planner}
+    hikari:
+      data-source-properties:
+        # Keep the JDBC driver and the MySQL session in UTC for TIMESTAMP columns.
+        connectionTimeZone: "+00:00"
+        forceConnectionTimeZoneToSession: true
 
   servlet:
     multipart:
