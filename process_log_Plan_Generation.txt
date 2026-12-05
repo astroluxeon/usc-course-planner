@@ -1,0 +1,369 @@
+CSCI 201 Final Project — AI Process Log
+Student: Yihan Hong
+Project: USC Course Planner
+Individual Contribution: Course Plan Generation and Section Scheduling
+PROMPT 1:
+I am responsible for generating a semester course plan from a student's remaining requirements, completed courses, in-progress courses, prerequisites, preferred courses, excluded courses, and unit limits.
+How can I structure this algorithm so that prerequisite handling, requirement selection, and semester packing remain understandable and testable?
+AI RESPONSE SUMMARY:
+The AI suggested separating the planner into distinct stages instead of handling all constraints in one large method.
+The proposed stages were:
+
+* select courses that satisfy remaining requirements
+* add any required prerequisite courses
+* build prerequisite relationships between selected courses
+* detect invalid prerequisite cycles
+* prioritize courses based on prerequisite dependencies
+* place eligible courses into semesters while respecting unit limits
+* perform section scheduling separately afterward
+
+WHAT I LEARNED:
+I learned that separating course selection from section scheduling reduces complexity.
+Course selection deals mainly with degree requirements, prerequisites, and units, while section scheduling deals with meeting-time conflicts.
+ISSUES ENCOUNTERED:
+My first concern was that a single planning method would become difficult to reason about because several constraints affect each other.
+For example, choosing one course may require adding another prerequisite course, which then affects the semester unit limit.
+HOW I FIXED IT:
+I implemented `PlanGenerator` as a sequence of smaller planning stages.
+The generator:
+
+* selects courses for requirements
+* adds missing prerequisites
+* builds prerequisite dependencies
+* detects cycles
+* calculates dependency priorities
+* packs courses into terms
+* passes each term to `SectionFitter`
+
+I also created planner-specific records such as:
+
+* `PlanningInput`
+* `PlanOptions`
+* `CatalogCourse`
+* `OpenRequirement`
+* `PlannedCourse`
+* `PlannedTerm`
+* `GeneratedPlan`
+* `PlanWarning`
+
+This kept the planning logic independent from the database model.
+PROMPT 2:
+How should I decide which course to choose when a degree requirement has multiple valid course options?
+I need to consider:
+
+* courses already completed
+* courses currently in progress
+* preferred courses
+* excluded courses
+* prerequisite requirements
+* requirements that need a minimum number of units
+* deterministic output for testing
+
+AI RESPONSE SUMMARY:
+The AI recommended using deterministic selection rules rather than randomly picking among valid courses.
+It suggested:
+
+* ignore completed or in-progress courses
+* never select excluded courses
+* prioritize preferred courses
+* prefer courses requiring fewer missing prerequisites
+* use a consistent final tie-breaker
+* track actual course units for unit-based requirements
+
+WHAT I LEARNED:
+I learned that deterministic tie-breaking is especially useful for testing.
+If two valid courses are equivalent, the planner should still consistently choose the same one for the same input.
+I also learned that requirements measured in units need to accumulate the actual unit values of selected courses.
+ISSUES ENCOUNTERED:
+A requirement could contain several interchangeable courses, so simply selecting the first course in a list did not account for student preferences or prerequisite complexity.
+Unit-based requirements also could not be treated as a simple number of courses.
+HOW I FIXED IT:
+In `PlanGenerator`, I implemented deterministic candidate ordering.
+The planner considers:
+
+* whether a course is already selected
+* whether the student prefers the course
+* how many prerequisites are still missing
+* the course ID as a deterministic tie-breaker
+
+I store selected courses by course ID so the same course is not unnecessarily selected more than once.
+For requirements based on units, the planner continues selecting courses until enough units have been accumulated.
+PROMPT 3:
+How can I safely schedule prerequisite chains?
+For example, if course C requires B and B requires A, the planner should not schedule them all in the same semester.
+I also need to prevent malformed prerequisite data from causing infinite recursion, such as A requiring B while B requires A.
+AI RESPONSE SUMMARY:
+The AI suggested treating prerequisite relationships as a directed graph.
+Recommended steps included:
+
+* recursively discover missing prerequisites
+* represent prerequisite dependencies between selected courses
+* detect cycles before semester scheduling
+* schedule prerequisite courses before dependent courses
+* use dependency-chain length as one possible priority
+
+WHAT I LEARNED:
+I learned that prerequisite planning is naturally a graph problem.
+Representing dependencies explicitly made it easier to reason about both ordering and invalid cycles.
+ISSUES ENCOUNTERED:
+Without cycle detection, mutually dependent courses could make the planner impossible to satisfy.
+I also needed to make sure a prerequisite and its dependent course were not placed into the same semester when the prerequisite had not already been completed.
+HOW I FIXED IT:
+I added prerequisite graph processing to `PlanGenerator`.
+The planner:
+
+* adds missing prerequisites
+* tracks dependency relationships
+* detects cycles
+* produces a `PREREQUISITE_CYCLE` warning when necessary
+* calculates prerequisite-chain lengths
+* only makes a dependent course eligible after its prerequisite has been satisfied in an earlier term
+
+I added tests specifically for prerequisite ordering and cycle behavior.
+PROMPT 4:
+After the planner chooses courses, I need to assign actual course sections.
+A course may have several section types, such as a lecture and lab, and the selected sections cannot conflict with each other or with sections from other courses.
+Students can also specify unavailable times and preferred schedule times.
+What algorithm should I use?
+AI RESPONSE SUMMARY:
+The AI suggested:
+
+* group sections by their section type
+* generate valid combinations of sections for each course
+* remove combinations that conflict internally
+* treat unavailable times as hard constraints
+* treat preferred days and times as soft constraints
+* use backtracking to choose compatible section combinations across courses
+* process courses with fewer choices first to reduce the search space
+* place an upper bound on search work
+
+WHAT I LEARNED:
+I learned the distinction between hard and soft scheduling constraints.
+An unavailable period must never be violated, while a preference can be relaxed if there is no other valid schedule.
+I also learned that processing the most constrained course first makes backtracking much more efficient.
+ISSUES ENCOUNTERED:
+Some courses need multiple section components, so selecting a single section independently was not sufficient.
+Potential conflicts included:
+
+* lecture versus lab for the same course
+* one course versus another course
+* student unavailable times
+* preferred hours that could not always be satisfied
+
+HOW I FIXED IT:
+I created `SectionFitter`.
+It:
+
+* groups sections by type
+* creates possible section bundles
+* removes internally conflicting bundles
+* checks meeting-time overlap
+* rejects sections violating unavailable times
+* prefers bundles matching student preferences
+* relaxes soft preferences when necessary
+* generates a `PREFERENCES_RELAXED` warning when preferences must be relaxed
+* uses backtracking to maximize the number of courses successfully scheduled
+
+I also bounded the search using limits on the number of bundles and search steps so that pathological schedules do not create an unlimited search.
+PROMPT 5:
+My `PlanGenerator` should not directly depend on Spring repositories or database entities.
+How can I convert the application's stored academic data into the planner-specific `PlanningInput` format?
+AI RESPONSE SUMMARY:
+The AI suggested using an adapter layer implementing an input-source interface.
+The adapter would retrieve application data and convert it into the simpler structures expected by the planning algorithm.
+WHAT I LEARNED:
+I learned that separating database access from the algorithm makes the planner much easier to test.
+The planner does not need to know whether its input came from MySQL, a mock repository, or sample test data.
+ISSUES ENCOUNTERED:
+The database representation did not directly match the records used by my planner.
+I needed to translate information such as:
+
+* completed courses
+* in-progress courses
+* remaining requirements
+* course prerequisites
+* course sections
+* meeting times
+* student scheduling preferences
+
+into planner-specific structures.
+HOW I FIXED IT:
+I implemented `DatabasePlanningInputSource`, which implements `PlanningInputSource`.
+Its responsibility is to retrieve the relevant application data and convert it into:
+
+* `PlanningInput`
+* `CatalogCourse`
+* `OpenRequirement`
+* `PlanningPreferences`
+* `CourseSection`
+* `MeetingSlot`
+
+I also recursively load prerequisite information needed by the planner.
+This allows `PlanGenerator` to remain independent from repository and database implementation details.
+PROMPT 6:
+I need a REST endpoint that calls my course planner.
+How should I divide the responsibilities between a Spring controller and a service so the planning algorithm remains separate from HTTP request handling?
+AI RESPONSE SUMMARY:
+The AI recommended keeping the controller thin.
+The controller should receive the request and identify the current user, while a service should validate planning options, retrieve planning input, and call `PlanGenerator`.
+WHAT I LEARNED:
+I learned that controller code should mainly translate HTTP requests into service calls rather than contain planning logic.
+This also makes controller behavior much easier to test.
+ISSUES ENCOUNTERED:
+I needed to handle invalid generation requests cleanly while ensuring the plan is generated using the current user's information.
+HOW I FIXED IT:
+I implemented:
+
+* `PlanController`
+* `PlanService`
+
+`PlanController` exposes the plan-generation endpoint and passes the current user's ID to the service.
+`PlanService`:
+
+* validates the requested planning term
+* creates the required `PlanOptions`
+* obtains the appropriate `PlanningInput`
+* invokes `PlanGenerator`
+* returns the generated result
+
+The actual planning algorithm remains inside the planner package.
+PROMPT 7:
+Section fitting for different planned semesters is independent once the courses for those semesters have already been selected.
+Can I perform section fitting for several terms concurrently, and how can I avoid introducing race conditions?
+AI RESPONSE SUMMARY:
+The AI suggested using independent tasks for each term because their section schedules do not depend on one another.
+It recommended:
+
+* keep the section-fitting algorithm stateless
+* give each task its own input
+* use an executor to run the fitting operations
+* gather the results afterward in deterministic order
+* avoid shared mutable scheduling state
+
+WHAT I LEARNED:
+I learned that multithreading is much easier to reason about when each task operates entirely on local data.
+Instead of protecting shared state with locks, I could design the computation so that there was very little shared mutable state to begin with.
+ISSUES ENCOUNTERED:
+Parallel execution could cause inconsistent output if the individual fitting tasks modified common objects or if their results were collected nondeterministically.
+HOW I FIXED IT:
+Inside `PlanGenerator`, I use:
+`Executors.newVirtualThreadPerTaskExecutor()`
+to perform section fitting for planned terms concurrently.
+Each `SectionFitter` operation works on its own data and returns its own result.
+The completed results are collected back into the planned-term order so that the output remains deterministic.
+I also wrote a concurrency test to confirm repeated simultaneous calls still return consistent results.
+PROMPT 8:
+What edge cases should I test for my course-planning and section-fitting code?
+I want tests that cover the algorithm itself, the database adapter, the controller, and concurrent execution.
+AI RESPONSE SUMMARY:
+The AI suggested testing each component separately.
+For the planning algorithm:
+
+* requirements based on course count
+* requirements based on units
+* completed courses
+* in-progress courses
+* preferred courses
+* excluded courses
+* prerequisite chains
+* prerequisite cycles
+* maximum unit limits
+* unsatisfiable requirements
+
+For section fitting:
+
+* overlapping sections
+* lecture/lab combinations
+* unavailable times
+* preferred times
+* impossible schedules
+* missing section data
+
+For integration layers:
+
+* database-to-planner conversion
+* missing academic data
+* valid plan-generation requests
+* invalid requests
+* unauthenticated requests
+
+WHAT I LEARNED:
+I learned that small synthetic test inputs are much easier to reason about than testing only against the full USC catalog.
+Using simple fake courses allowed each algorithmic condition to be isolated.
+I also learned that repository behavior can be tested using mocks rather than requiring a real database.
+ISSUES ENCOUNTERED:
+Several edge cases would have been difficult to notice through only manual testing, especially:
+
+* prerequisite cycles
+* conflicting section bundles
+* unit-based requirements
+* deterministic output
+* concurrent access
+
+HOW I FIXED IT:
+I created the following test classes for my portion:
+
+* `PlanGeneratorTest`
+* `SectionFitterTest`
+* `DatabasePlanningInputSourceTest`
+* `PlanControllerTest`
+
+I also created shared planner test fixtures in `Fixtures.java`.
+The tests verify behaviors including:
+
+* prerequisite ordering
+* cycle handling
+* course preference and exclusion
+* unit limits
+* section conflicts
+* soft preference relaxation
+* database input conversion
+* controller request handling
+* concurrent planner execution
+
+PROMPT 9:
+The frontend needs TypeScript types for the plan returned from my Java backend.
+How should I represent the generated terms, courses, warnings, and request format without recreating the planning logic in TypeScript?
+AI RESPONSE SUMMARY:
+The AI recommended mirroring the backend response structure with TypeScript interfaces.
+The frontend should only display the generated result and should not duplicate course-selection or scheduling rules.
+WHAT I LEARNED:
+I learned that a clearly defined frontend/backend data contract reduces mismatches between the JSON response and the TypeScript UI.
+ISSUES ENCOUNTERED:
+The generated plan contains more information than only course IDs.
+The frontend also needs:
+
+* planned terms
+* planned courses
+* selected sections
+* total units
+* planner warnings
+
+HOW I FIXED IT:
+I defined the frontend planner types in:
+`frontend/src/types/Plan.ts`
+These types represent the request and response data produced by my planning backend.
+This keeps the planning rules in Java while giving the frontend a strongly typed representation of the result.
+My contribution to the final project was the course-plan generation and section-scheduling system.
+AI was mainly useful for helping me reason about algorithm structure, graph-based prerequisite handling, backtracking for section selection, concurrency, and edge-case testing.
+I still had to adapt those ideas to the actual planner data structures and project requirements, implement the algorithms, and verify their behavior through tests.
+The main technical topics involved in my portion were:
+
+* prerequisite dependency graphs
+* cycle detection
+* deterministic course selection
+* unit-based requirement fulfillment
+* semester course packing
+* section bundle generation
+* time-conflict detection
+* bounded backtracking
+* hard and soft scheduling constraints
+* Java records and collections
+* virtual-thread concurrency
+* Spring service/controller integration
+* database-to-domain data conversion
+* JUnit testing
+* Mockito
+* TypeScript API types
+
+The final result of my portion is a planner that accepts academic and course data, selects appropriate courses, orders prerequisite dependencies, assigns courses to terms, finds compatible course sections, and returns structured warnings when constraints cannot be completely satisfied.
