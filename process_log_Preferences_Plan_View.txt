@@ -1,0 +1,271 @@
+================================================================================
+CSCI 201 - AI PROCESS LOG
+Project: USC Course Planner (Team 17) - Preferences and Plan View
+Student: Robert Garabetian
+Branch: feature/preferences-plan-view (merged as PR #6)
+================================================================================
+
+PROMPT 1:
+Shared the team's design documents (High Level Requirements, Technical
+Specifications, Detailed Design) and asked for a summary of the project and
+what my part, "Preferences and plan experience," would need to include.
+
+AI RESPONSE SUMMARY:
+- Summarized the stack (Spring Boot + MySQL + Flyway backend, React/Vite
+  frontend) and the five GUI mockup screens
+- Listed what my feature covers: a Preferences API and form (unit range,
+  days off, unavailable times, preferred hours, preferred/excluded courses)
+  and a plan view that shows a weekly schedule with conflicts and
+  alternatives
+- Pointed out gaps between the documents: the ER diagram had no tables for
+  preferred/excluded courses or unavailable time ranges, and the class
+  diagram gave a Section only one MeetingTime while the schema allowed many
+
+WHAT I LEARNED:
+- Reading the design docs against each other before coding catches
+  mismatches that would otherwise show up as bugs later
+
+--------------------------------------------------------------------------------
+
+PROMPT 2:
+"Several teammates have open PRs (planner, auth, prerequisites, catalog).
+Where should I branch from so I don't end up with merge conflicts?"
+
+AI RESPONSE SUMMARY:
+- Recommended branching from master instead of from any teammate's
+  unmerged PR, so my work doesn't depend on their review timeline
+- Suggested putting new code in new files rather than editing files another
+  PR was rewriting; for example, the conflict check went into its own
+  PlanCheckController instead of the planner PR's PlanController
+- Showed how to use `git merge-tree` against each open PR branch to check
+  for conflicts ahead of time
+
+WHAT I LEARNED:
+- On a team, how you organize files is part of avoiding merge conflicts:
+  new endpoints in new classes merge cleanly
+
+--------------------------------------------------------------------------------
+
+PROMPT 3:
+"Design the database tables for preferences. A user has one set of
+preferences but can have many days off, unavailable times, and courses."
+
+AI RESPONSE SUMMARY:
+- Wrote Flyway migration V2__create_preferences_tables.sql with a
+  preferences table (one row per user) plus three child tables:
+  preference_days_off, preference_unavailable_times, preference_courses
+- Used a single preference_courses table with a PREFERRED/EXCLUDED column
+  (CoursePreference enum) instead of two near-identical tables
+- Explained why schema changes go in a new numbered migration instead of
+  editing V1, since Flyway checksums migrations that have already run
+
+WHAT I LEARNED:
+- One-to-many lists belong in child tables with a foreign key, not in a
+  comma-separated string column
+- Flyway migrations are append-only once teammates have run them
+
+--------------------------------------------------------------------------------
+
+PROMPT 4:
+"Where should validation happen for the preferences form? The frontend
+already checks things."
+
+AI RESPONSE SUMMARY:
+- Explained that frontend checks are only for user convenience, because
+  anyone can call the API directly, so the backend has to validate too
+- Created PreferencesNormalizer, which both validates and cleans input:
+  uppercases course ids and accepts "csci 103", "CSCI103" or "CSCI-103",
+  removes duplicate days, and sorts time ranges
+- Added rules with readable messages: min units <= max units, at most one
+  decimal place, a course can't be both preferred and excluded, start time
+  before end time, and "You can't block every weekday; no schedule would
+  fit."
+- Mapped InvalidPreferencesException to an HTTP 400 with an {"error": ...}
+  body through PreferencesExceptionHandler
+
+WHAT I LEARNED:
+- Cleaning input in one place means every later step (database, conflict
+  check) can trust the data's format
+- Error messages written for the user ("Each unavailable time needs a day,
+  a start time and an end time") are much more useful than a generic
+  "Bad Request"
+
+--------------------------------------------------------------------------------
+
+PROMPT 5:
+"How should the plan view find conflicts? I want to show what's wrong with
+a schedule, not just whether it's valid."
+
+AI RESPONSE SUMMARY:
+- Designed POST /api/plans/check, which takes a list of sections and
+  returns a list of PlanIssue objects, each with a Kind and a Severity
+- ERROR issues make a plan impossible: TIME_CONFLICT, DUPLICATE_COURSE,
+  UNAVAILABLE_TIME
+- WARNING issues go against a preference but the plan still works: DAY_OFF,
+  OUTSIDE_PREFERRED_HOURS, EXCLUDED_COURSE, BELOW_MIN_UNITS
+- Explained the overlap test for two meetings on the same day:
+  startA < endB && startB < endA (touching end-to-start doesn't count)
+
+WHAT I LEARNED:
+- Separating "invalid" from "not preferred" gives the UI room to show
+  different colors and messages instead of just pass/fail
+- The two-comparison interval overlap check covers every overlap case,
+  including one meeting fully inside another
+
+--------------------------------------------------------------------------------
+
+PROMPT 6:
+"The plan generator only returns section ids. How can the conflict check
+draw a schedule from that?"
+
+AI RESPONSE SUMMARY:
+- Created PlanCatalogResolver, which looks up each section id in the course
+  catalog and fills in meeting times, units and course names before the
+  check runs
+- Unknown section ids come back as clear errors instead of causing a
+  NullPointerException later
+- Wrote PlanCatalogResolverTest, which covers mixed known and unknown ids
+
+WHAT I LEARNED:
+- Accepting minimal input and adding the details on the server keeps the
+  API easy to use from both the generator and the frontend
+
+--------------------------------------------------------------------------------
+
+PROMPT 7:
+"Master doesn't compile after the catalog PR merged. The error is in the
+Jackson imports."
+
+AI RESPONSE SUMMARY:
+- Identified that the catalog code imported Jackson 2 packages
+  (com.fasterxml.jackson.databind) while Spring Boot 4 uses Jackson 3
+  (tools.jackson.databind)
+- Noted that a teammate's prerequisites PR already had the fix, and
+  recommended copying it exactly so the two branches would merge cleanly
+  later
+
+WHAT I LEARNED:
+- Major framework upgrades can move whole package names, and the compiler
+  error points at the import, not the version mismatch behind it
+- Copying a teammate's fix exactly avoids a second, slightly different
+  version of the same change
+
+--------------------------------------------------------------------------------
+
+PROMPT 8:
+"Build the preferences form and schedule page in the same plain CSS style
+as the mockup."
+
+AI RESPONSE SUMMARY:
+- Built PreferencesForm.tsx with unit inputs, day-off toggles, a repeatable
+  list of unavailable time ranges, and course chips for preferred/excluded
+  courses
+- Rebuilt ScheduleCalendar.tsx as a weekly grid that places each meeting
+  by start/end time and highlights conflicting blocks
+- Added PlanIssueList and PlanCourseList so errors and warnings appear next
+  to the calendar
+- Showed backend validation errors in the form by reading the {"error"}
+  field from the response
+
+WHAT I LEARNED:
+- Mirroring the backend DTOs as TypeScript types (Preferences.ts,
+  PlanCheck.ts) catches field name mismatches at compile time instead of
+  at runtime
+
+--------------------------------------------------------------------------------
+
+PROMPT 9:
+"After auth merged, my preferences requests return 403 even when I'm logged
+in."
+
+AI RESPONSE SUMMARY:
+- Explained that the merged SecurityConfig enables CSRF protection, so
+  POST/PUT requests need the CSRF token header the frontend wasn't sending
+- Updated apiClient.ts to read the token and attach it to write requests
+- Changed the controller tests to load the real SecurityConfig instead of
+  turning security off, so the tests would catch this kind of failure
+
+WHAT I LEARNED:
+- Tests that disable security can pass while the real app fails; testing
+  with the real configuration is more trustworthy
+- A 403 with valid login usually means CSRF or a role rule, not a bad
+  password
+
+--------------------------------------------------------------------------------
+
+PROMPT 10:
+"An unavailable time I saved as 09:00 comes back as 17:00. Why?"
+
+AI RESPONSE SUMMARY:
+- Traced it to the merged config setting hibernate.jdbc.time_zone=UTC,
+  which also converted plain times of day (LocalTime) between my local
+  time zone and UTC
+- The bug only appeared on machines not set to UTC, which is why it hadn't
+  shown up for everyone
+- Fixed it with hibernate.type.java_time_use_direct_jdbc=true, so
+  LocalTime is stored as written
+- Added a regression test in PreferencesPersistenceTest that saves and
+  reloads times with a non-UTC default time zone
+
+WHAT I LEARNED:
+- A time of day has no time zone, so converting it is always a bug
+- Bugs that depend on the environment need a test that forces that
+  environment, or they come back
+
+--------------------------------------------------------------------------------
+
+PROMPT 11:
+"Master changed a lot since I opened my PR. How do I bring my branch up to
+date safely?"
+
+AI RESPONSE SUMMARY:
+- Walked through rebasing onto master, dropping my copied-fix commit since
+  the original was now upstream, and resolving conflicts in the shared
+  migration and model files
+- Ran the full backend test suite after the rebase (217 tests passing)
+  before force-pushing the PR branch
+
+WHAT I LEARNED:
+- After a rebase, rerun all the tests, not just mine, since merged code
+  from others can change behavior my code relies on
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Splitting plan problems into errors and warnings, which shaped both the
+  API response and how the schedule page presents issues
+- Putting validation and normalization in one backend class with
+  user-friendly error messages
+- Tracking down the time zone bug, which looked like a frontend display
+  problem but was actually in the Hibernate configuration
+
+Challenges I solved with AI help:
+- Designing tables for list-type preferences that weren't in the original
+  ER diagram
+- Making the conflict check work with the generator's id-only output by
+  filling in details from the catalog
+- Getting master to compile after the Jackson 2 to 3 mismatch
+- Fixing 403 errors caused by CSRF after the auth PR merged
+- Fixing LocalTime values that shifted on non-UTC machines
+
+What I would do differently:
+- Write the controller tests against the real security setup from the
+  start instead of updating them after auth merged
+- Agree with the team on shared API conventions (error format, id types)
+  earlier; several of my changes after merging were just matching
+  conventions that were decided later
+- Talk with the frontend teammate sooner, since we each started building a
+  preferences page with a different data model
+
+Skills improved:
+- Spring Boot REST controllers, DTOs, and exception handlers
+- Database schema design and Flyway migrations
+- Writing unit and integration tests with JUnit and Spring's test tools
+- React + TypeScript forms and data-driven layouts
+- Git workflow on a large team: branching, rebasing, and resolving
+  conflicts
+
+Time spent: 12 hours
+AI tools used: Claude
