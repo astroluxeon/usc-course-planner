@@ -1,0 +1,161 @@
+USC Course Planner | CSCI 201 AI Process Log
+Anna Zhu | Frontend 
+AI tool used: OpenAI Codex (gpt-6.2-sol)
+
+1. November 25 | Build five frontend page routes
+
+Prompt
+I provided the high-level requirements and technical specifications and asked
+Codex to inspect the existing repository, frameworks, and backend API
+conventions before drafting the complete frontend. I asked for five page
+routes, navigation, and styling. I later asked how to run the site and whether
+any backend features were ready to connect.
+
+Issues
+The Spring controllers in that checkout were stubs with no HTTP mappings.
+The draft could render the screens but could not authenticate a real account,
+parse a real STARS report, search a live catalog, or persist an account plan.
+Dependency installation initially stopped before the Vite build and browser
+checks could run.
+
+Fix
+Codex built the React/TypeScript screens for Home, Account (sign in and
+registration), STARS upload, Preferences and Course Search, and Plan View.
+It kept the proposed API calls in service adapters and added an opt-in sample
+record and tab-local guest state so the planner workflow could be exercised.
+I asked Codex to retry the dependency installation. It reported a passing
+production build and browser smoke checks for the five screens, including
+navigation highlighting. I committed the scaffold in 32b55f3.
+
+Explanation
+A successful build confirms that the frontend can compile and bundle. A route
+smoke test checks that users can reach the screens and see the expected
+navigation state. Live workflows still require working server endpoints.
+Keeping network calls in service adapters let us demonstrate the UI and later
+update its API contracts without redesigning the screens.
+
+2. December 2 | Connect frontend to backend features
+
+Prompt
+After merging my teammates’ branches, I asked Codex to replace the sample data
+and placeholder references and connect the frontend to the backend features.
+
+Issues
+The merge left overlapping frontend implementations and outdated request
+assumptions. Sample academic records and schedules could still drive the UI
+even though live endpoints existed. A generated course could also lack a
+selected catalog section, while a saved schedule needed actual section IDs.
+
+Fix
+Codex removed the sample-plan path and connected account sessions, STARS upload
+and reload, degree progress, catalog search and eligibility, preferences, and
+manual and generated schedules to the merged backend. It wired section edits
+and conflict checks into the schedule editor, kept unassigned courses visible
+in previews, and saved generated terms individually using selected section
+IDs. The shared client sent session cookies and added the CSRF token to writes.
+Codex reported passing build and lint checks and ran two Chrome checks against
+Spring Boot. Maven reported 336 tests, with 313 passing and 23 MySQL-specific
+tests skipped. I committed the integration in 0513c41.
+
+Fixed code excerpt (frontend/src/services/authApi.ts)
+    if (error instanceof ApiError && error.status === 401) return null
+    throw error
+
+Explanation
+An unauthenticated session check can legitimately return 401, so the frontend
+can show guest mode in that case. A network or server failure still needs to
+surface as an error. Using real section IDs also lets the server validate the
+specific meeting times a student saves and reload the same selections later.
+
+3. December 2–4 | Run and troubleshoot the app locally
+
+Prompt
+I asked how to test the connected app and pasted the errors I saw in my
+terminal. I later asked how to test the new calendar and reported the same
+missing npm command.
+
+Issues
+My shell reported `command not found: npm` even though a temporary Node
+installation was present. After Vite started, its `/api/auth/me` request failed
+with `ECONNREFUSED` because Spring Boot was not listening on the target port.
+My attempted proxy override used `PI_PROXY_TARGET`, missing the initial A.
+Maven's `BUILD SUCCESS` message showed that the command had finished.
+
+Fix
+Codex found the temporary Node installation and gave me a command to add its
+bin directory to the current terminal’s PATH. It identified `API_PROXY_TARGET`
+as the correct setting, started Spring Boot on port 8080 with an in-memory test
+database, and verified that Vite could reach the catalog. I confirmed it worked
+in my browser on December 2. On December 4, Codex used the temporary Node
+installation again to start Vite for guest calendar testing.
+
+Explanation
+PATH determines whether the shell can find npm. Once Vite is running, the
+proxy still needs a Spring Boot process accepting connections on the configured
+port. Checking both processes isolates a setup error from a feature bug. The
+in-memory database was enough for a smoke test, and its data lasted only for
+that backend session.
+
+4. December 2 | Prepare the frontend handoff and pull request
+
+Prompt
+I asked whether the integration was ready to commit and requested teammate
+testing instructions. 
+
+Issues
+The team needed to know how to start the frontend alongside Spring Boot.
+The detailed test walkthrough drafted for the README went beyond what I
+wanted to keep there. I also needed to know how new commits would reach the
+open pull request.
+
+Fix
+Codex reran the frontend checks, reviewed the files to stage, and drafted the
+setup and smoke-test steps. At my direction, it removed the detailed testing
+section from the README. It explained that pushing to the source branch would
+update an open PR. Git records the integration in 0513c41 and the later
+feature/frontend merge through PR #13 (e8e1696).
+
+Explanation
+For a shared frontend branch, startup documentation should give teammates
+enough information to reproduce the environment, including the backend URL.
+Build and browser checks cover different failure modes. Pushing to the existing
+PR branch keeps the commits, review discussion, and checks together so reviewers
+can follow the integration and its later fixes.
+
+5. December 3–4 | Replace unavailable-time inputs with a weekly calendar
+
+Prompt
+I asked Codex to replace the manual time-block fields in Preferences with a
+calendar. I then asked whether the default 8 a.m.–6 p.m. window covered USC’s
+earliest and latest classes.
+
+Issues
+The old form required entering each weekday and start/end pair by hand. The
+calendar needed to preserve existing saved blocks, including times that do not
+align to half-hour slots. Its default daytime window also omitted some valid
+class times.
+
+Fix
+Codex implemented a weekly grid with half-hour click, tap, and keyboard
+selection, plus mouse drag within a day. It preserved the existing weekday,
+start, and end data format, rendered saved blocks at their exact times, and
+added a “Show all hours” option. Codex reported passing build and lint checks
+and Chrome checks for mouse, keyboard, touch, guest persistence, and signed-in
+saving with a mocked API. I committed the calendar in 93dbf78. The class-hours
+follow-up was interrupted before a response. The repository’s bundled Spring
+2027 catalog confirms a 6:30 a.m. earliest start (e.g., NSC 102, section 41911)
+and a 10:50 p.m. latest finish (MPVA 405, section 46429). The committed default
+is 8 a.m.–6 p.m., with automatic expansion for saved blocks and the full-day
+toggle for entering new ones.
+
+Fixed code excerpt (frontend/src/components/preferences/UnavailableTimesCalendar.tsx)
+    const visibleEnd = showAllHours
+      ? DAY_END
+      : Math.max(DEFAULT_END, ...ranges.map((range) => Math.ceil(toMinutes(range.end) / 60) * 60))
+
+Explanation
+Reuse of the existing weekday and interval format lets the scheduler apply
+the same conflict rules after the UI change and keeps previously stored
+preferences editable. Half-hour slots make entry quicker, while exact rendering
+preserves existing blocks. The full-day toggle lets students mark hours outside
+the default window when their schedules require it.
