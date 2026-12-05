@@ -107,7 +107,7 @@ Example: a saved plan
   "term": "SPRING",
   "year": 2027,
   "totalUnits": 8,
-  "updatedAt": "2027-01-10T18:30:00",
+  "updatedAt": "2027-01-10T18:30:00Z",
   "sections": [
     {
       "sectionId": 29930,

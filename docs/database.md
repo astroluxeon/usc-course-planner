@@ -7,7 +7,11 @@ that the entities match the tables and fails startup if they don't, but it never
 Local class and preference times use Hibernate's `hibernate.type.java_time_use_direct_jdbc=true`.
 This stores Java `LocalTime` values directly as SQL `TIME`, so a 09:00-17:00 preference
 keeps those clock times even when the JVM timezone differs from the UTC JDBC setting.
-Instant timestamps continue to use UTC. No schema change is needed for this binding setting.
+The MySQL JDBC driver sets each application session to UTC for `TIMESTAMP` columns.
+Plan and academic record timestamps use `Instant` and the API returns them with a `Z` suffix.
+When overriding the database URL, avoid supplying conflicting timezone connection options.
+This configuration does not rewrite existing rows. Check their original write configuration
+before correcting any historical timestamps.
 
 | Migration | Tables | Owner |
 |---|---|---|
