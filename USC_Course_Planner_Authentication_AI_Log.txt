@@ -1,0 +1,78 @@
+# AI-Assisted Development Log
+# USC Course Planner - Backend Authentication
+# Student Name: Isabella Li
+# Date: November 21, 2026 (commit date)
+# AI Tool Used: Claude Code
+
+NOTE:
+The prompts and response summaries are reconstructed from the code and tests
+in the feature/authentication branch. The prompts are paraphrased.
+
+================================================================================
+SESSION 1: Account Registration and Validation
+================================================================================
+
+PROMPT 1:
+"Help me implement the sign-up endpoint in Spring Boot. Check the input,
+hash the password, and return an error if the email is already registered."
+
+AI RESPONSE SUMMARY:
+- Validated registration requests and normalized email addresses.
+- Used Spring Security's PasswordEncoder to hash passwords before saving them.
+- Returned HTTP 409 when an email was already registered.
+
+WHAT I LEARNED / REVIEWED:
+Password hashing lets the server verify a password at login without keeping
+the original password.
+
+================================================================================
+SESSION 2: Login, Logout, and Session Management
+================================================================================
+
+PROMPT 2:
+"Help me add session-based login and logout. Give the frontend a way to
+check who is signed in after a page refresh."
+
+AI RESPONSE SUMMARY:
+- Established a server-side session after successful registration or login.
+- Added GET /api/auth/me to return the signed-in user and POST /api/auth/logout
+  to end the session and clear the JSESSIONID cookie.
+- Rotated the session ID and CSRF token when the user signed in.
+
+WHAT I LEARNED / REVIEWED:
+The session cookie lets the server recognize the user on later requests.
+The CSRF token protects requests that change state.
+
+================================================================================
+SESSION 3: Access Rules and Authentication Tests
+================================================================================
+
+PROMPT 3:
+"Keep course browsing public, require login for protected API routes,
+and add tests for the main authentication cases."
+
+AI RESPONSE SUMMARY:
+- Kept course reads public and configured protected routes to return HTTP
+  401 when a request has no authenticated session.
+- Added CurrentUserService to provide the signed-in user's ID and a reusable
+  ownership check.
+
+VERIFICATION:
+The branch includes automated tests for registration, duplicate emails,
+incorrect passwords, missing CSRF tokens, protected routes, logout, and
+ownership checks. Verification for this log consisted of reviewing the
+committed code and test cases. Test execution and browser checks were unverified.
+
+================================================================================
+REFLECTION
+================================================================================
+
+MOST USEFUL AI ASSISTANCE:
+Tracing how a successful login creates a session and how the server uses
+that session to identify the user on later requests.
+
+WHAT I WOULD DO DIFFERENTLY:
+Record the original prompts and test results while implementing each feature.
+
+SOURCE:
+https://github.com/astroluxeon/usc-course-planner/commit/44e07adcfe44afaa7bcddd55b8ae523128f865eb
