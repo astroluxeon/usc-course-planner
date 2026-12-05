@@ -1,0 +1,856 @@
+# AI-Assisted Development Log
+# USC Course Planner - CSCI 201 Group Project
+# Feature: Course Search API, Filters, and Search Page
+# Student Name: Cynthia Huang
+# Date: 12/04/26
+
+SCOPE AND RECORD NOTES:
+
+- Compiled from the available Course Planner conversation in this chat, covering initial setup through the December 3 integration-test discussion and this log request.
+- Related prompt excerpts are grouped under a single topic; long code/log uploads are identified in brackets rather than reproduced in full. Prompt line breaks are normalized.
+- The attached StudyBuddy AI_LOG.txt is used only as the formatting reference; unrelated StudyBuddy implementation entries are not copied into this project log.
+- WHAT I LEARNED summarizes concepts explained in the conversation for student review. HOW I FIXED IT distinguishes confirmed actions from recommendations or pending verification.
+- This log does not include unseen conversations with separate Codex agents, invent per-entry dates, disclose credentials, or assert that suggested commands/tests were executed without reported results.
+
+-------------------------------------------------
+Understanding the Team Repository and Feature Responsibilities
+
+PROMPT:
+
+Ok, for my group project I'm going to be doing the Course search (Search API, filters, and course-search page) feature. We are using springboot for the backend, and we're working via a github repo. I've never used github repos (other than w myself), so can you help me figure out how to work it out and write the course search feature?
+
+AI RESPONSE SUMMARY:
+
+- Explained the collaborative workflow: clone the repository, create a feature branch, implement and test changes, commit, push, and open a pull request.
+- Used the supplied skeleton structure to identify CourseController, CourseSearchService, CourseRepository, and the frontend search page as the main feature files.
+- Explained the controller/service/repository/model responsibilities and requested existing source files and feature requirements before proposing project-specific code.
+
+WHAT I LEARNED:
+
+- A feature branch isolates my changes while allowing teammates to review them before they reach the shared branch.
+- The search controller handles HTTP requests, the service handles search behavior, and the repository retrieves database data.
+
+ISSUES ENCOUNTERED:
+
+- I was unfamiliar with contributing to a shared GitHub repository and did not know where my feature fit in the skeleton.
+
+HOW I FIXED IT:
+
+- Mapped the feature to the existing project structure and followed a branch-based workflow.
+
+-------------------------------------------------
+Creating a Feature Branch and Identifying master
+
+PROMPT:
+
+How do I make my feature branch in the first place with git?
+What is main and develop? How do I know which one my team is working from?
+I think my branch is called "master" ?
+
+AI RESPONSE SUMMARY:
+
+- Explained that main, master, and develop are branch names, with their roles determined by the team's workflow.
+- Interpreted the GitHub screenshot as showing master as the repository's default branch.
+- Provided commands to update master, create feature/course-search, and publish it with git push -u origin feature/course-search.
+
+WHAT I LEARNED:
+
+- master is the shared default branch in this repository; my feature branch is feature/course-search.
+- A commit saves local history, a push uploads commits, and a pull request proposes merging branches.
+
+ISSUES ENCOUNTERED:
+
+- I confused the repository's default branch with the personal branch I needed for course search.
+
+HOW I FIXED IT:
+
+- Created and published a separate course-search branch. I reported that the branch setup worked.
+
+-------------------------------------------------
+Inspecting the Backend Skeleton and Design
+
+PROMPT:
+
+Ok, got that working. Now what?
+And here is our detailed design document for reference:
+
+AI RESPONSE SUMMARY:
+
+- Inspected the uploaded pom.xml, Course.java, CourseRepository.java, CourseSearchService.java, and CourseController.java.
+- Identified Java 21 and the configured Spring MVC, JPA, MySQL, Flyway, Security, validation, and Lombok dependencies; the course classes were mostly empty skeletons.
+- Reviewed the detailed design and selected keyword, department, and offered term as the initial filters.
+
+WHAT I LEARNED:
+
+- Spring Boot dependencies are managed through Maven rather than manually copied JARs.
+- A JpaRepository requires a properly mapped entity and an ID type that matches that entity.
+
+ISSUES ENCOUNTERED:
+
+- The repository skeleton did not yet contain the entity mappings or search implementation needed to run the feature.
+
+HOW I FIXED IT:
+
+- Planned an incremental implementation starting with data setup and Course mapping, followed by API search and the frontend.
+
+-------------------------------------------------
+Running the Maven Wrapper and Diagnosing Missing Database Configuration
+
+PROMPT:
+
+Starting with keyword, department, and offered term sounds good for now.
+...
+zsh: permission denied: ./mvnw
+This is just the bottom bit: what did running this command do?
+
+AI RESPONSE SUMMARY:
+
+- Explained that chmod u+x mvnw grants execute permission and ./mvnw spring-boot:run compiles and launches the backend.
+- Interpreted the initial startup failure as missing datasource configuration because application.yaml only defined the application name.
+- Explained embedded Tomcat and the difference between Maven reporting BUILD SUCCESS and Spring Boot successfully starting the application.
+
+WHAT I LEARNED:
+
+- Running the backend locally does not push code or deploy it to GitHub.
+- The application can fail during startup even when Maven ends with BUILD SUCCESS.
+
+ISSUES ENCOUNTERED:
+
+- The wrapper lacked execute permission, and Spring Boot could not configure a database connection.
+
+HOW I FIXED IT:
+
+- Enabled execution of mvnw and proceeded to configure a development database. The executable-bit change was later included among the Git changes.
+
+-------------------------------------------------
+Considering Mock Data Versus a Local SQL Database
+
+PROMPT:
+
+I think someone else is doing the database setup, can we write the code with just dummy values for now?
+Hmm, or I make my own dummy SQL database and replace it later with the actual one? Which one do you think is easier.
+
+AI RESPONSE SUMMARY:
+
+- Initially supplied an alternative in-memory mock catalog, a response record, a search service, controller code, and a mock profile that excluded datasource setup.
+- Compared the quick mock approach with a local MySQL development database that would allow testing actual JPA queries.
+- Recommended local MySQL using the design document's tables, and the user selected that approach.
+
+WHAT I LEARNED:
+
+- Hardcoded Java filtering would later need replacement with database queries.
+- A local sample database allows testing the intended controller/service/repository/database flow earlier.
+
+ISSUES ENCOUNTERED:
+
+- The shared database setup was not ready, so I needed a temporary source of course data.
+
+HOW I FIXED IT:
+
+- Chose a separate local MySQL database. The earlier mock implementation was an alternative proposal, not the final database-backed implementation.
+
+-------------------------------------------------
+Creating the Original Development Database and Sample Data
+
+PROMPT:
+
+Yes, I do. What should I create step by step?
+
+AI RESPONSE SUMMARY:
+
+- Provided SQL to create usccourseplanner_dev, courses, and course_terms, following the original design.
+- Provided four illustrative courses: CSCI-103, CSCI-201, CSCI-270, and MATH-225, with eight course-term rows.
+- Provided application-local.yaml using DB_USERNAME and DB_PASSWORD, with Hibernate table creation disabled and Flyway temporarily disabled because the tables were created manually.
+
+WHAT I LEARNED:
+
+- A database is separate from the MySQL server, so multiple projects can use separate databases on the same local installation.
+- A composite primary key prevents duplicate course-term pairs, and a foreign key links each term to an existing course.
+
+ISSUES ENCOUNTERED:
+
+- I needed a reproducible development dataset without affecting the separate StudyBuddy database.
+
+HOW I FIXED IT:
+
+- Created the separate development schema and sample rows. These were temporary development data, not verified USC catalog data or the team's final schema.
+
+-------------------------------------------------
+Mapping Course and Term with JPA
+
+PROMPT:
+
+Ok, I think I did all of those steps.
+
+AI RESPONSE SUMMARY:
+
+- Provided a Term enum and a Course entity mapped to courses and course_terms.
+- Used explicit column mappings, BigDecimal for SQL DECIMAL units, and an element collection for the original offered-term table.
+- Explained JPA annotations, the no-argument constructor, and how repository operations differ from manually mapping JDBC rows.
+
+WHAT I LEARNED:
+
+- JPA annotations connect Java fields to SQL columns and relationships.
+- An enum can be stored by its name using EnumType.STRING.
+
+ISSUES ENCOUNTERED:
+
+- The original Course class had no fields or JPA mappings, although CourseRepository already extended JpaRepository.
+
+HOW I FIXED IT:
+
+- Implemented the original search entity mapping. This mapping was later replaced during integration with the team's newer catalog model.
+
+-------------------------------------------------
+Resolving Startup Failure from Unfinished Teammate Repositories
+
+PROMPT:
+
+[Uploaded backend startup output showing: Not a managed type: class com.astroluxeon.usccourseplanner.model.User]
+
+AI RESPONSE SUMMARY:
+
+- Identified successful MySQL connectivity followed by failure while initializing UserRepository for an unmapped User skeleton.
+- Provided LocalRepositoryConfig under the local profile to exclude seven unfinished repositories while leaving CourseRepository enabled.
+- Explained that the exclusion was temporary and would need reconciliation when teammates implemented their models and services.
+
+WHAT I LEARNED:
+
+- Spring initializes discovered repositories at startup, including repositories unrelated to the feature I am actively developing.
+- A repository referring to a class that is not a mapped entity can prevent the whole application from starting.
+
+ISSUES ENCOUNTERED:
+
+- The backend discovered eight repositories, but teammates' model skeletons were not yet ready.
+
+HOW I FIXED IT:
+
+- Temporarily restricted local repository scanning. Subsequent output showed one repository and successful application startup.
+
+-------------------------------------------------
+Implementing Database-Backed Search and Its Response DTO
+
+PROMPT:
+
+[Shared successful startup output after adding LocalRepositoryConfig.]
+
+AI RESPONSE SUMMARY:
+
+- Provided a JPQL repository query with optional keyword, department, and term parameters.
+- Implemented normalization, blank-filter handling, invalid-term validation, transaction boundaries, and conversion to CourseSearchResult in the service.
+- Implemented GET /api/courses in CourseController and a record DTO to preserve a deliberate frontend response format.
+
+WHAT I LEARNED:
+
+- JPQL uses entity and Java field names rather than SQL table and column names.
+- Optional filters can be combined with AND while keyword matches across ID, name, and description use OR.
+- DTOs separate the API response from persistence entities and their relationships.
+
+ISSUES ENCOUNTERED:
+
+- The skeleton had no endpoint or query behavior, and raw entities could later expose unrelated relationships.
+
+HOW I FIXED IT:
+
+- Implemented the database-backed repository, service, controller, and DTO. The original term query was later adapted to the team's section model.
+
+-------------------------------------------------
+Creating Packages and Files in VS Code
+
+PROMPT:
+
+How do I make a dto package in VSCode? Is it just a folder? And what should be the path so I know where to put it under
+Unsure where ot put it still
+
+AI RESPONSE SUMMARY:
+
+- Explained that a Java package corresponds to a directory under the Java source root.
+- Identified backend/src/main/java/com/astroluxeon/usccourseplanner/dto/CourseSearchResult.java as the correct path.
+- Used the screenshot to explain VS Code's compact folder display and how to create dto alongside controller, model, and service.
+
+WHAT I LEARNED:
+
+- A package declaration must match its directory beneath src/main/java.
+- A combined Explorer row may represent several nested folders rather than a single folder name.
+
+ISSUES ENCOUNTERED:
+
+- The compact java/com/astroluxeon/usccourseplanner display made it unclear where to create the package.
+
+HOW I FIXED IT:
+
+- Provided the exact path and instructions for creating the dto folder and Java file at the correct level.
+
+-------------------------------------------------
+Testing the Initial Search API and Understanding Default Login
+
+PROMPT:
+
+Wait, what's the password?
+[Shared a screenshot of the four-course JSON response.]
+Yep, it works.
+
+AI RESPONSE SUMMARY:
+
+- Explained Spring Security's generated development login: username user and the password printed during the most recent startup.
+- Provided manual checks for no filters, keyword search, department search, combined term filters, no matches, and invalid terms.
+- Interpreted the JSON screenshot as a working response from the initial sample database, and the user confirmed the filter checks worked.
+
+WHAT I LEARNED:
+
+- The generated Spring Security password is separate from the MySQL password and can change after restarting.
+- An empty result is a successful HTTP response containing [], while an invalid term should produce HTTP 400.
+
+ISSUES ENCOUNTERED:
+
+- I did not know which password the default Spring login expected.
+
+HOW I FIXED IT:
+
+- Used the startup-generated credentials for the original local setup and verified the sample API responses.
+
+-------------------------------------------------
+Inspecting the Frontend and Defining TypeScript Types
+
+PROMPT:
+
+[Shared the frontend folder structure and uploaded App.tsx, index.css, package.json, AppRoutes.tsx, and backend configuration skeletons.]
+
+AI RESPONSE SUMMARY:
+
+- Identified React, TypeScript, Vite, React Router, the existing AppLayout, and the USC color styling.
+- Recommended preserving existing navigation and layout while adding a separate /courses route.
+- Provided course result, term, and search filter types and inspected the empty API client and course API placeholders.
+
+WHAT I LEARNED:
+
+- Frontend types describe the expected JSON contract without being database entity classes.
+- Existing routing and service conventions should be inspected before adding a new page.
+
+ISSUES ENCOUNTERED:
+
+- The project contained page and service skeletons, but no implemented course-search page or request helper.
+
+HOW I FIXED IT:
+
+- Defined the types and planned the feature within the existing pages, services, types, and routes directories.
+
+-------------------------------------------------
+Implementing the Frontend Search Page and Local API Connection
+
+PROMPT:
+
+[Uploaded vite.config.ts, apiClient.ts, and courseApi.ts.]
+
+AI RESPONSE SUMMARY:
+
+- Provided a Vite /api proxy, a shared getJson helper, and a searchCourses function that builds encoded query parameters.
+- Provided CourseSearchPage.tsx and CSS with keyword/department/term controls, initial loading, results, errors, empty states, cancellation of obsolete requests, and clear filters.
+- Added the /courses route and proposed LocalSecurityConfig for guest GET searches under the local profile while keeping other requests authenticated.
+
+WHAT I LEARNED:
+
+- URLSearchParams safely constructs encoded query strings, and fetch returns a response that must be checked and parsed.
+- The development proxy forwards relative frontend API requests to Spring Boot.
+- The form state can remain separate from submitted filters so requests occur when Search is submitted.
+
+ISSUES ENCOUNTERED:
+
+- Frontend and backend needed a working request path and a local authentication arrangement without embedding credentials in frontend code.
+
+HOW I FIXED IT:
+
+- Connected the page through relative /api requests and a local proxy/security setup. These temporary security settings later required reconciliation with shared authentication.
+
+-------------------------------------------------
+Installing Frontend Dependencies and Fixing Filename Casing
+
+PROMPT:
+
+[Screenshot: Cannot find module 'vite' or its corresponding type declarations.]
+I get this error in courseApi.ts
+
+AI RESPONSE SUMMARY:
+
+- Recommended npm ci from frontend because Vite and its plugin were already declared in package.json.
+- Explained TypeScript's error about Course.ts versus course.ts and changed imports to match the actual capitalized filename.
+- Suggested restarting the TypeScript server if editor diagnostics persisted after installation or correction.
+
+WHAT I LEARNED:
+
+- A repository's dependency declarations do not mean the packages are already installed locally.
+- Import capitalization must match the filename, even when the local filesystem appears to tolerate a difference.
+
+ISSUES ENCOUNTERED:
+
+- Vite imports were unresolved, and courseApi imported ../types/course while the file was named Course.ts.
+
+HOW I FIXED IT:
+
+- Provided installation steps and corrected the type imports in courseApi.ts and CourseSearchPage.tsx.
+
+-------------------------------------------------
+Running Frontend and Backend in Separate Terminals
+
+PROMPT:
+
+again I get zsh: no such file or directory: ./mvnw
+I only have one terminal open, though, so I disconnected the frontend, but I'm not sure if that did anything to the backend
+
+AI RESPONSE SUMMARY:
+
+- Explained that mvnw is located in backend, while npm run dev runs from frontend.
+- Provided separate terminal commands and explained that both servers must remain running.
+- Clarified that Control+C stops the foreground process in that terminal rather than another terminal's server.
+
+WHAT I LEARNED:
+
+- Commands run relative to the current directory; pwd helps identify it.
+- Frontend and backend are separate processes with separate ports and terminal sessions.
+
+ISSUES ENCOUNTERED:
+
+- I ran the Maven wrapper from the frontend directory and was unsure which server had been stopped.
+
+HOW I FIXED IT:
+
+- Separated the server terminals and used explicit project paths for startup.
+
+-------------------------------------------------
+Finding the Search Route After Returning to the Project
+
+PROMPT:
+
+Ok, I'm back about a week or two later, and I tried rerunning it, but I don't see the search?
+Hm, now I'm back to not seeing the search UI.
+
+AI RESPONSE SUMMARY:
+
+- Distinguished the existing Preferences placeholder from the separately implemented /courses page.
+- Recommended opening /courses on the exact port printed by Vite and checking AppRoutes, the page file, and the active feature branch.
+- Explained that an unavailable backend normally causes a request error while leaving the frontend search controls visible.
+
+WHAT I LEARNED:
+
+- A navigation label does not guarantee it points to the newly implemented route.
+- The frontend route and backend API endpoint are different paths served by different processes.
+
+ISSUES ENCOUNTERED:
+
+- The Preferences and course search navigation link displayed only a placeholder heading.
+
+HOW I FIXED IT:
+
+- Opened the /courses route directly; the user confirmed seeing the search page. Updating navigation remained a separate integration task.
+
+-------------------------------------------------
+Debugging HTTP 404 and the Assignment 3 Port Conflict
+
+PROMPT:
+
+I asked Codex to inspect some potential unresolved reference issues, and now I see the search, but I get a Request failed (404). Please try again.
+Why localhost 8080 if that's what my assignment 3 is running on?
+
+AI RESPONSE SUMMARY:
+
+- Suggested testing the API directly and checking the failed Network request, controller mapping, and Vite proxy.
+- Recognized that the separate Assignment 3 Tomcat server already used port 8080 and that search requests could reach the wrong application.
+- Changed the Course Planner backend port to 8081 and updated Vite's proxy target, leaving the frontend request path as /api/courses.
+
+WHAT I LEARNED:
+
+- A 404 can come from the wrong server, not just a missing controller.
+- The proxy target and actual backend port must agree.
+
+ISSUES ENCOUNTERED:
+
+- The original port assumption conflicted with another local Java web project.
+
+HOW I FIXED IT:
+
+- Assigned Course Planner to 8081 and retained 8080 for Assignment 3. The earlier default-port assumption was corrected.
+
+-------------------------------------------------
+Restoring Database Credentials After Restarting
+
+PROMPT:
+
+I get a this site can't be reached
+[Shared Hibernate output: Unable to determine Dialect without JDBC metadata.]
+
+AI RESPONSE SUMMARY:
+
+- Explained that failed backend startup leaves no server listening at the expected address.
+- Identified missing credentials in a new terminal session as a likely cause and provided zsh commands to read and export DB_PASSWORD without displaying it.
+- Recommended inspecting the earlier connection error rather than forcing a Hibernate dialect setting.
+
+WHAT I LEARNED:
+
+- Environment variables belong to the process environment and must be supplied again in a new terminal session.
+- A Hibernate dialect error can be secondary to failed database connectivity.
+
+ISSUES ENCOUNTERED:
+
+- After restarting, the backend could not obtain JDBC metadata.
+
+HOW I FIXED IT:
+
+- Re-entered credentials and restarted. I then shared a successful four-course JSON response and confirmed the full frontend/backend flow worked.
+
+-------------------------------------------------
+Reviewing, Committing, and Pushing the Feature
+
+PROMPT:
+
+Yep, everything works now. Implementation-wise, is there anything else I need to do, or am I ready to push some code?
+[Shared git status and git diff output.]
+Does this push to my own branch, or to the main branch?
+
+AI RESPONSE SUMMARY:
+
+- Recommended frontend build/lint, review of git status and diffs, checking for secrets and generated files, and documenting temporary setup.
+- Explained staged versus unstaged and untracked files, the diff pager's q command, and the mvnw executable permission change.
+- Provided explicit staging, commit, and push commands for feature/course-search and clarified that pushing does not merge into master.
+
+WHAT I LEARNED:
+
+- git add chooses the content for the next commit, including new files.
+- Database tables and sample rows created in Workbench are not automatically included in Git commits.
+
+ISSUES ENCOUNTERED:
+
+- I was unsure which files to stage and whether git push would modify the shared branch.
+
+HOW I FIXED IT:
+
+- Reviewed the change list and followed the feature-branch commit/push workflow. A later GitHub comparison showed the implementation commit on that branch.
+
+-------------------------------------------------
+Creating Teammate Implementation Notes
+
+PROMPT:
+
+Great, can you write up a implementation notes file for my teammates?
+
+AI RESPONSE SUMMARY:
+
+- Created COURSE_SEARCH_IMPLEMENTATION_NOTES.md covering file responsibilities, API behavior, local ports, MySQL setup, sample SQL, startup, checks, troubleshooting, and integration work.
+- Distinguished locally confirmed sample-data behavior from tests or integration checks not recorded as completed.
+- Highlighted temporary repository/security overrides, navigation, shared migrations, and catalog loading as integration points.
+
+WHAT I LEARNED:
+
+- Implementation notes should explain both how to run a feature and which assumptions are temporary.
+- Teammates need schema/setup information as well as application code to reproduce local behavior.
+
+ISSUES ENCOUNTERED:
+
+- The working feature relied on local database state that teammates would not receive through Git.
+
+HOW I FIXED IT:
+
+- Provided a standalone notes file for addition to the repository. The notes described that stage of development and later needed revision as the shared model changed.
+
+-------------------------------------------------
+Interpreting Remote History Before Merging
+
+PROMPT:
+
+OK, how would you recommend I now merge my code? ... some of my teammates have already begun merging ...
+This is what I got as output, could you help me interpret it?
+
+AI RESPONSE SUMMARY:
+
+- Explained git fetch, remote-tracking branches, and the two commit comparisons HEAD..origin/master and origin/master..HEAD.
+- Identified authentication, academic progress/prerequisites, and catalog-data merge commits on master.
+- Noticed that origin/feature/course-search had advanced by one README commit and recommended fast-forwarding the feature branch before merging master.
+
+WHAT I LEARNED:
+
+- Fetching updates knowledge of remote history without changing working files.
+- A new remote branch is not evidence that the branch has been merged.
+
+ISSUES ENCOUNTERED:
+
+- My local feature branch lacked teammates' updates and was one commit behind its own remote branch.
+
+HOW I FIXED IT:
+
+- Fast-forwarded to the README commit, then attempted to merge origin/master into feature/course-search.
+
+-------------------------------------------------
+Understanding and Resolving Course Model Merge Conflicts
+
+PROMPT:
+
+[Shared conflicts in Course.java and CourseRepository.java.]
+How did you interpret what I pasted though?
+So what do you suggest I do?
+
+AI RESPONSE SUMMARY:
+
+- Explained HEAD/incoming conflict markers and distinguished copied rich-text formatting artifacts from intended Java syntax.
+- Compared the original courseID/courseName/BigDecimal/element-collection mapping with the team's code/title/int/section-based catalog model.
+- Recommended keeping the team's Course model, including tags, prerequisites, and sections, rather than combining competing field representations.
+
+WHAT I LEARNED:
+
+- Git cannot decide the correct business model when two branches make overlapping changes.
+- A transient field is not a persistent JPA attribute and cannot be queried as if it were a mapped collection.
+
+ISSUES ENCOUNTERED:
+
+- The team had changed the catalog model, so accepting only the original search code or removing conflict markers would not produce a compatible feature.
+
+HOW I FIXED IT:
+
+- Used the incoming Course model as the basis and requested the related repository, Section, service, and DTO files before adapting search.
+
+-------------------------------------------------
+Adapting Search to the Shared Catalog Model
+
+PROMPT:
+
+[Pasted CourseRepository.java, Section.java, CourseSearchService.java, and later found CourseSearchResult.java.]
+
+AI RESPONSE SUMMARY:
+
+- Provided a resolved repository retaining findByTags_Name and findByDepartment while updating search to code/title and an EXISTS query against section terms.
+- Updated the service to map getCode/getTitle into existing response field names, convert int units to BigDecimal, and derive distinct sorted terms from sections.
+- Kept the existing DTO/frontend JSON contract and explained that team course codes use spaces, such as CSCI 103L, rather than the original hyphens.
+
+WHAT I LEARNED:
+
+- A DTO can keep an API stable while the underlying entity model changes.
+- Term filtering can match sections while the response independently reports all represented section terms.
+
+ISSUES ENCOUNTERED:
+
+- The old search referenced persistent offeredTerms and getters that no longer existed in the shared model.
+
+HOW I FIXED IT:
+
+- Revised the query and mapping while preserving teammate repository methods. Ran Maven compilation; the shared output showed BUILD SUCCESS for 61 source files.
+
+-------------------------------------------------
+Locating Shared Database Instructions and Correcting Path Interpretation
+
+PROMPT:
+
+I don't know if my team has a current README for database setup, any ideas where I might be able to find it?
+[Shared git ls-tree and git show results for master and database-setup.]
+
+AI RESPONSE SUMMARY:
+
+- Used repository history commands to locate configuration, migrations, and documentation without changing files.
+- Initially questioned whether a second backend existed, then corrected that interpretation when the output showed git ls-tree was listing paths relative to backend while git show required root-relative paths.
+- Located docs/database.md and the database branch's dev profile, migration files, and seed SQL.
+
+WHAT I LEARNED:
+
+- Some Git path displays depend on the current subdirectory; revision:path references must identify the intended repository path.
+- Database configuration and migrations can exist on a teammate's unmerged branch rather than master.
+
+ISSUES ENCOUNTERED:
+
+- The displayed src paths appeared inconsistent with backend/src, and the shared database setup was not yet merged.
+
+HOW I FIXED IT:
+
+- Returned to the repository root, used full backend paths for git show, and inspected the database branch's configuration and commit history.
+
+-------------------------------------------------
+Completing the Master Merge and Preparing a Draft Pull Request
+
+PROMPT:
+
+[Shared git status with two unmerged files and an unstaged CourseSearchService.]
+Ok, I did that. What should I do now?
+I'm confused, what do I do?
+
+AI RESPONSE SUMMARY:
+
+- Explained that automatically merged teammate files were already staged, while edited conflicts needed git add to mark resolution.
+- Provided commands to stage Course.java, CourseRepository.java, and CourseSearchService.java, check the staged diff, commit the merge, and push the feature branch.
+- Guided creation of a draft PR with base master and compare feature/course-search, a summary, compilation status, and explicit pending integration testing.
+
+WHAT I LEARNED:
+
+- Editing a conflicted file is not enough; staging it records that the conflict is resolved.
+- GitHub's Able to merge means no textual conflicts, not that the application has passed testing.
+
+ISSUES ENCOUNTERED:
+
+- I was unsure why Git still reported unmerged paths and how to use the GitHub comparison screen.
+
+HOW I FIXED IT:
+
+- Completed and pushed the merge. The screenshot showed the merge commit on the feature branch; AI then explained the draft PR form. Final PR submission was not independently verified in the chat.
+
+-------------------------------------------------
+Understanding Database Dependencies and Team Testing Options
+
+PROMPT:
+
+Ok, but why do I need to wait until the database merge?
+I'm not sure if I'd be able to verify on my computer though
+Getting the database running I think. For now, should I just merge my code?
+
+AI RESPONSE SUMMARY:
+
+- Clarified that waiting for the database merge was a suggested integration sequence, not a Git requirement or a prerequisite for pushing/opening a PR.
+- Distinguished compilation from runtime verification of mappings, query behavior, data, and authentication.
+- Explained alternatives: test with a teammate, use their local setup, or use an integration branch; no cloud deployment was required.
+
+WHAT I LEARNED:
+
+- The feature needs integration verification, but that verification does not have to happen on my own laptop.
+- Merging first and testing afterward is a team workflow decision that should make the untested status explicit.
+
+ISSUES ENCOUNTERED:
+
+- I thought I personally had to set up the entire database before any collaboration or PR work could continue.
+
+HOW I FIXED IT:
+
+- Recommended keeping the PR available for review and arranging testing with a teammate who already had the shared database running.
+
+-------------------------------------------------
+Coordinating Teammate Updates to the Feature Branch
+
+PROMPT:
+
+My teammate asked "Do you want me to merge master into your branch for testing or do you think it’s better to just merge into master?"
+can someone else test in my branch?
+my teammate said he's going to merge master into my branch for me.
+
+AI RESPONSE SUMMARY:
+
+- Recommended merging the latest master into the feature branch for testing before merging the feature into master.
+- Explained that teammates can check out the same remote branch, use their own database credentials, and push integration fixes if authorized.
+- Recommended avoiding duplicate concurrent merges and using git pull --ff-only after the teammate finished and pushed.
+
+WHAT I LEARNED:
+
+- Branches are shared repository references, not private workspaces restricted to their creator.
+- New pushes to a PR's source branch update the existing PR automatically.
+
+ISSUES ENCOUNTERED:
+
+- I did not know whether a teammate could run or modify my feature branch or how to obtain their updates afterward.
+
+HOW I FIXED IT:
+
+- Coordinated for the teammate to update the feature branch first, then planned to fetch/pull their changes locally. The later final repository state was not fully supplied in the conversation.
+
+-------------------------------------------------
+Updating Documentation to Match the Integration Test
+
+PROMPT:
+
+Ok, we're updating our documentation to match our final code and everything, and it seems like my Course Search tests (which I originally ran on local) are outdated. This is the updated CourseSearchIntegrationTest file: [pasted test class]
+
+AI RESPONSE SUMMARY:
+
+- Reviewed the supplied integration test and identified outdated documentation mixing the original four-course SQL sample with a seven-course catalog.
+- Provided updated expected cases for normalization, combined filters, exact departments, descriptions/codes, blank input, literal wildcard characters, invalid terms, guest access, CSRF metadata, and unauthorized session checks.
+- Explained that the supplied MockMvc test uses an in-memory H2 datasource and no listening localhost port, and that expected assertions are not evidence of a passing test run.
+
+WHAT I LEARNED:
+
+- Documentation should describe the current test fixture and contract, not retain results from a superseded local sample.
+- An integration test's name may promise more than its actual assertions check.
+
+ISSUES ENCOUNTERED:
+
+- Screenshots still showed four hyphenated course IDs and the old course_terms schema, while the updated tests expected seven catalog courses and section-derived terms.
+
+HOW I FIXED IT:
+
+- Recommended replacing the old table/screenshots with current expectations and reporting verified results only after running the test. No updated test execution output was provided.
+
+-------------------------------------------------
+Explaining the Integration Test's Scope
+
+PROMPT:
+
+What does it mean when it says in this comment: /** Exercise the local profile, real Flyway schema, catalog import, and shared security together. */
+
+AI RESPONSE SUMMARY:
+
+- Explained the local profile, real migration definitions, catalog loading, shared security, and MockMvc request processing separately.
+- Clarified that real schema means using project migration definitions, not a production database; H2 is the configured database in this test.
+- Noted that the comment describes intent and does not enable Flyway by itself; the effective configuration must support it.
+
+WHAT I LEARNED:
+
+- A Spring integration test checks collaborating components within an application context.
+- A comment is not proof that migrations ran or that assertions passed.
+
+ISSUES ENCOUNTERED:
+
+- The comment made it unclear whether the test used local MySQL, a real server, or a separate test environment.
+
+HOW I FIXED IT:
+
+- Connected each phrase to the provided annotations and properties and highlighted the need to verify Flyway remains enabled under the final local profile.
+
+-------------------------------------------------
+Tracing the Seven-Course Test Dataset
+
+PROMPT:
+
+Where could I possibly find the Flyway that creates the sample course data? I found a course.json with the 7 courses, but I don't think the H2 database draws from there necessarily.
+
+AI RESPONSE SUMMARY:
+
+- Distinguished schema migrations/SQL seed data from a Java catalog importer that reads JSON and persists courses.
+- Pointed to catalog.load-on-startup=true as evidence of an enabled importer, while explicitly treating the exact JSON source as unconfirmed.
+- Suggested inspecting CatalogStartupLoader, CourseDataService, catalog configuration, migration/dev SQL, and test resources, and requested the loader code.
+
+WHAT I LEARNED:
+
+- H2 does not read a JSON catalog automatically; application code must import it into the configured datasource.
+- Flyway may create the schema while a separate startup loader supplies the course rows.
+
+ISSUES ENCOUNTERED:
+
+- I could not identify whether SQL migrations or the JSON importer supplied the seven courses used by the integration test.
+
+HOW I FIXED IT:
+
+- Provided a targeted inspection strategy. The exact loader implementation and source path were not supplied, so that data-flow explanation remained to be confirmed.
+
+-------------------------------------------------
+Compiling the AI-Assisted Development Log
+
+PROMPT:
+
+Ok, can you compile all of our conversations into an AI log following this format? Return it to me as a .txt file.
+
+AI RESPONSE SUMMARY:
+
+- Read the supplied AI_LOG.txt as a formatting reference and compiled the available Course Planner conversation into this separate text log.
+- Grouped related prompt excerpts while preserving implementation decisions, superseded alternatives, debugging, Git integration, documentation, and test discussions.
+- Distinguished user-confirmed results from AI recommendations and unresolved checks; did not claim access to separate Codex sessions or undocumented final code.
+
+WHAT I LEARNED:
+
+- An AI log should accurately attribute proposed code and explanations as well as record what was actually verified.
+- A final-looking test file or suggested command is not equivalent to a recorded successful run.
+
+ISSUES ENCOUNTERED:
+
+- The template concerned a different assignment, and the Course Planner work evolved across several temporary setups and model changes.
+
+HOW I FIXED IT:
+
+- Used the template's section structure with a Course Planner title and chronological topical entries, documenting the earlier setup as historical rather than current.
+
+-------------------------------------------------
+VERIFICATION STATUS AT THE END OF THE AVAILABLE CONVERSATION
+
+- Confirmed by user reports: the original four-course API and frontend search worked locally; later Maven compilation passed after adapting search to the shared model; a merge commit was pushed to the feature branch and shown on GitHub.
+- Supplied but not accompanied by execution output: the updated eight-method CourseSearchIntegrationTest using H2 and the seven-course catalog.
+- Not independently established here: the final merged PR state, passing results for the updated integration tests or full suite, removal/reconciliation of all temporary local overrides, the effective final Flyway configuration, and the exact JSON-to-H2 catalog import path.
+
