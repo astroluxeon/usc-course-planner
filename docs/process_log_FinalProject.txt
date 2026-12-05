@@ -51,17 +51,7 @@ ISSUES ENCOUNTERED:
 HOW I FIXED IT:
 - I let a section exist with zero rows in the meeting times table instead of
   forcing fake times. Sections with no meeting rows are still searchable, and
-  the plan generator treats them as never conflicting:
-```sql
-CREATE TABLE meeting_times (
-    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    section_id  VARCHAR(20) NOT NULL,
-    day_of_week VARCHAR(3)  NOT NULL,
-    start_time  TIME        NOT NULL,
-    end_time    TIME        NOT NULL,
-    FOREIGN KEY (section_id) REFERENCES sections(section_id)
-);
-```
+  the plan generator treats them as never conflicting.
 - I told Person 1 and Person 6 (plan generation) about this so they don't
   assume every section has at least one meeting time.
 
@@ -70,57 +60,63 @@ SESSION 2: Loading the Catalog on Startup
 ================================================================================
 
 PROMPT 2:
-"Write the code that loads the course catalog into the database when the
-Spring Boot backend starts. Flyway already creates the tables from
-backend/src/main/resources/db/migration. Make the import controlled by an
-environment variable (CATALOG_LOAD_ON_STARTUP) so we can turn it off, and
-explain how Spring decides whether Flyway or my loader runs first."
+"Write the code that loads the course catalog JSON into the database when the
+Spring Boot backend starts. Make it controlled by a property
+(catalog.load-on-startup) so we can turn it off, and let us list more than one
+catalog file, one per term. Explain how Spring decides when my loader runs."
 
 AI RESPONSE SUMMARY:
-- Flyway runs its migrations while Spring Boot is starting up, before the app
-  is ready. A loader that runs as an ApplicationRunner runs after startup, so
-  the tables already exist by the time it tries to insert
-- Wrapped the loader in a property check so it only runs when
-  CATALOG_LOAD_ON_STARTUP=true
-- The loader reads the catalog file, creates the course, then its sections,
-  then each section's meeting times and tags
-- Suggested doing the whole import inside one transaction so a failure
-  halfway through doesn't leave a half-loaded catalog
+- Made the loader an ApplicationRunner, which Spring runs once the app has
+  finished starting up, so the database is ready by the time it imports
+- Added @ConditionalOnProperty so the loader only exists when
+  catalog.load-on-startup=true
+- Read the list of files from a catalog.files property (comma-separated, one
+  file per term, defaulting to classpath:catalog/catalog.json) and imported
+  them in order
+- Kept the loader small: it finds each file and hands it to
+  CourseDataService.importCatalog(), which does the actual database work and
+  returns an ImportResult that gets logged
 
 WHAT I LEARNED:
-- Flyway owns the schema and the loader owns the data. Schema changes go in a
-  new migration file, never in the loader.
 - Spring Boot maps environment variables to properties automatically, so
-  CATALOG_LOAD_ON_STARTUP becomes catalog.load-on-startup.
-- Using a transaction means the import either fully works or fully rolls
-  back, which makes failures easier to debug.
+  CATALOG_LOAD_ON_STARTUP on Render becomes catalog.load-on-startup.
+- @ConditionalOnProperty means that when the property is off, the loader
+  doesn't just skip its work. Spring never creates the bean at all.
+- Splitting "find the files" (loader) from "write to the database" (service)
+  means the same import can also be called from somewhere else later, like
+  an admin endpoint, without restarting the app.
 
 ISSUES ENCOUNTERED:
-- Sample users and saved plans were loading along with the catalog. That's
-  fine for local testing, but in production we only want real course data,
-  not fake accounts.
+- If a file listed in catalog.files didn't exist (a typo in the path, or a
+  term file that hadn't been added yet), getInputStream() threw an exception
+  and the whole backend failed to start.
 
 HOW I FIXED IT:
-- I kept the catalog import controlled by the environment variable and moved
-  the sample users and plans so they only load with the dev profile:
+- The loader checks that each file exists first. If one is missing, it logs
+  a warning and moves on to the next file instead of crashing the app:
 ```java
 @Component
 @ConditionalOnProperty(name = "catalog.load-on-startup", havingValue = "true")
-public class CatalogLoader implements ApplicationRunner {
+public class CatalogStartupLoader implements ApplicationRunner {
+    ...
     @Override
-    @Transactional
-    public void run(ApplicationArguments args) {
-        // load courses, then sections, then meeting times and tags
+    public void run(ApplicationArguments args) throws Exception {
+        for (String location : files) {
+            Resource resource = resourceLoader.getResource(location.trim());
+            if (!resource.exists()) {
+                log.warn("Catalog file {} not found, skipping", location);
+                continue;
+            }
+            try (InputStream in = resource.getInputStream()) {
+                ImportResult result = courseDataService.importCatalog(in);
+                log.info("Loaded catalog {} -> {}", location, result);
+            }
+        }
     }
 }
 ```
-```java
-@Component
-@Profile("dev")
-public class SampleDataLoader implements ApplicationRunner { ... }
-```
-- Locally we run with the dev profile and get everything. In production the
-  dev profile stays off, so only the catalog loads.
+- The try-with-resources closes each file's stream even if the import
+  throws, and the log line shows exactly what each file loaded.
 
 ================================================================================
 SESSION 3: Making the Import Safe to Re-Run and Documenting Updates
@@ -137,8 +133,6 @@ AI RESPONSE SUMMARY:
   unique key (meeting times), create duplicate rows on every restart
 - Suggested using the natural keys (course code, section ID) to update a row
   if it already exists and insert it if it doesn't
-- For meeting times, which don't have a natural key, delete the section's old
-  meeting rows and insert the new ones inside the same transaction
 - Outline for the catalog update doc: where the catalog file lives, how to
   replace it, how to trigger the import, and how to check it worked
 
@@ -147,26 +141,24 @@ WHAT I LEARNED:
   it twice gives the same result as running it once.
 - Our hosting matters here: Render's free tier spins down after 15 minutes of
   inactivity, so the backend restarts often and the import runs every time.
-- Replacing a section's meeting rows is simpler than matching up old rows
-  with new ones, and the transaction keeps it from ever being half-updated.
+- An upsert ("update if it exists, insert if it doesn't") is what makes this
+  work: the second run finds every row already there and changes nothing.
 
 ISSUES ENCOUNTERED:
-- Restarting the backend locally a second time doubled the meeting times for
-  every section. The search page then showed every class time twice, and the
-  conflict check was comparing against duplicate rows.
+- Restarting the backend locally a second time added a second copy of the
+  catalog. The search page then showed classes twice.
 
 HOW I FIXED IT:
-- Courses and sections now update if they already exist, and meeting times
-  are replaced per section:
-```sql
-INSERT INTO sections (section_id, course_code, instructor, units)
-VALUES (?, ?, ?, ?)
-ON DUPLICATE KEY UPDATE
-    instructor = VALUES(instructor),
-    units      = VALUES(units);
-
-DELETE FROM meeting_times WHERE section_id = ?;
--- then insert that section's current meeting times
+- I changed importCatalog() in CourseDataService to upsert by the natural
+  keys instead of always inserting, and documented that behavior on the
+  loader so anyone reading it knows restarts are safe:
+```java
+/**
+ * Imports catalog files when the app starts, if catalog.load-on-startup=true.
+ *
+ * catalog.files is comma-separated (one file per term), imported in order.
+ * Imports are upserts, so restarting with an unchanged file changes nothing.
+ */
 ```
 - I restarted the backend three times and checked the row counts with
   SELECT COUNT(*) on each table. The counts stayed the same every time.
@@ -251,8 +243,8 @@ Most useful AI assistance:
 
 Challenges I solved with AI help:
 - Sections with no meeting times (online/TBA) that broke my first schema
-- Sample data loading in production
-- Duplicate meeting times every time the backend restarted
+- A missing catalog file crashing the whole backend on startup
+- A duplicate copy of the catalog every time the backend restarted
 - A deployment plan with no working database host
 
 What I would do differently:
@@ -264,10 +256,10 @@ What I would do differently:
 Key concepts learned:
 - One-to-many and many-to-many relationships in SQL, and when to use a join
   table
-- Flyway owns the schema and the loader owns the data. Schema changes go in
-  migrations.
-- Spring profiles and environment variables let the same code behave
-  differently in dev and production.
+- ApplicationRunner and @ConditionalOnProperty: running code once at startup,
+  and only when a property turns it on
+- Environment variables let the same code behave differently locally and in
+  production without changing the code.
 - An automatic import has to be idempotent, especially on hosting where the
   app restarts often.
 - Deployment order matters when services need each other's URLs.
