@@ -1,0 +1,258 @@
+CSCI 201 - AI Process Log
+Project: USC Course Planner - STARS Upload and Parsing
+Student: Reyna Patel
+Branch: feature/stars-upload-and-parsing
+Snapshot: 1fc64e4 (as reported in the project handoff)
+
+======================================================================
+ENTRY 1 - PDF extraction and upload validation
+======================================================================
+Prompt summary:
+Implement a Java backend for uploading USC STARS reports using Spring Boot and
+Apache PDFBox. Extract position-sorted text from print-to-PDF reports and keep
+PDF extraction separate from the academic record parser. Reject empty, invalid,
+password-protected, oversized, or unreadable files and return understandable
+error messages without exposing stack traces or persisting academic records.
+
+Issues:
+A .pdf extension alone does not guarantee that the file is actually a PDF.
+Scanned reports may have no readable text layer, and large documents can consume
+unnecessary resources. PDF extraction must also preserve the order of printed
+course rows and normalize line endings before parsing.
+
+Fix:
+StarsPdfTextExtractor checks the %PDF- signature, uses PDFBox with position
+sorting enabled, and normalizes line endings. It rejects files with zero or more
+than 40 pages and extracted text shorter than 200 characters after stripping.
+StarsReportService rejects empty uploads and files over 10 MB. A
+StarsParseException is mapped to HTTP 400 by AcademicRecordController using the
+application's ApiError format. PDF documents are opened with try-with-resources.
+
+Code excerpt (StarsPdfTextExtractor.java):
+    PDFTextStripper stripper = new PDFTextStripper();
+    stripper.setSortByPosition(true);
+    stripper.setLineSeparator("\n");
+
+Explanation:
+Validating uploaded files on the backend is important because client-side checks
+can be bypassed. The size and page limits reduce unnecessary processing, while
+try-with-resources ensures PDF resources are closed. Separating extraction from
+parsing also makes the program easier to maintain and test because each class
+has a distinct responsibility.
+
+======================================================================
+ENTRY 2 - Parsing inconsistent STARS course rows and requirements
+======================================================================
+Prompt summary:
+Implement STARSReportParser in Java to convert extracted report text into a
+structured StarsReport containing student information, unit totals, courses,
+degree requirements, and outstanding sub-requirements. Handle varying spaces
+in course codes, optional suffixes, five-digit term codes, in-progress flags,
+transfer totals, repeated courses, and printed headers and legends. Make the
+parser testable independently of Spring and the database.
+
+Issues:
+Course codes appear in forms such as CSCI103 and EE   364. In-progress rows can
+contain RG >IPPrinciples of Software Develo without a space after >IP. A simple
+whitespace split would misinterpret these fields. The same course can appear
+under multiple requirements, while transfer totals and legend examples resemble
+real course rows but should not become course objects.
+
+Fix:
+The parser uses regular expressions with named groups and a separate COURSE_FLAG
+pattern. It normalizes course codes, splits the report into blocks, and processes
+requirements and course rows separately. It treats TRNSFR WORK as transferred
+units, stops at the legend, and stores courses in a LinkedHashMap keyed by term
+and normalized course code. The first occurrence is preserved, while a course
+retaken in another term remains a separate entry.
+
+Code excerpt (STARSReportParser.java):
+    courses.putIfAbsent(course.termCode() + " " + course.code(), course);
+
+Explanation:
+Regular expressions provide more reliable parsing than splitting every row by
+spaces because the report contains optional fields and inconsistent formatting.
+Using a map with a composite key prevents duplicate courses without removing
+legitimate attempts from different semesters. This improves the correctness of
+academic records while maintaining their original ordering.
+
+======================================================================
+ENTRY 3 - Recovering truncated titles without guessing
+======================================================================
+Prompt summary:
+Investigate why course titles in parsed STARS PDFs are incomplete. If characters
+are missing from the PDF itself, resolve titles using the USC course catalog
+rather than guessing or changing extraction settings. Keep the parser independent
+of database operations, handle separate course suffixes, and indicate whether each
+title comes from STARS or the catalog and whether it may still be shortened.
+
+Issues:
+STARS prints titles in a 29-character column, so Principles of Software
+Development is stored as Principles of Software Develo. The missing characters
+cannot be recovered from the PDF. Exact catalog matches also fail when suffixes
+are printed separately, such as PHYS 151 with L and G. Some catalog titles are
+themselves cut at 60 characters, while other titles legitimately have that length.
+
+Fix:
+CourseTitleResolver defines the lookup interface, and CatalogCourseTitleResolver
+implements database-backed lookups. StarsReport.Course.lookupCandidates() provides
+candidate codes incorporating suffixes. The resolver attempts an exact match and
+allows a bare-code prefix fallback only if exactly one valid suffixed course
+matches. Each course retains one of four title sources: CATALOG, CATALOG_TRUNCATED,
+STARS, or STARS_TRUNCATED. The parser flags unresolved STARS titles of at least 29
+characters and catalog titles of exactly 60 characters. The frontend marks
+potentially truncated titles as shortened rather than inventing missing text.
+
+Code excerpt (CatalogCourseTitleResolver.java):
+    return suffixed.size() == 1 ? suffixed.get(0).getTitle() : null;
+
+Explanation:
+This solution improves data integrity because the program uses existing catalog
+records instead of attempting to infer information that does not exist in the PDF.
+An interface separates the parser from database implementation details and allows
+mock title lookups in tests. Explicit title sources communicate uncertainty and
+prevent ambiguous matches from misleading students.
+
+======================================================================
+ENTRY 4 - Building a catalog compatible with the existing importer
+======================================================================
+Prompt summary:
+Create a dependency-free Node.js generator that retrieves USC Schedule of Classes
+data for a selected term and writes a JSON catalog compatible with the existing
+Java CourseDataService. Include course codes, titles, units, GE tags, prerequisites,
+and sections. Account for multi-letter suffixes, invalid unit values, unscheduled
+meetings, instructor length limits, and prerequisite references. Preserve the
+small catalog.json fixture used by existing tests.
+
+Issues:
+The project README documents importer failures involving multi-letter course
+suffixes, courses outside the accepted 1-8 unit range, TBA meeting times, and
+instructor lists exceeding the 120-character database column. The existing
+validation accepted only one suffix letter, although USC uses codes such as
+PHYS 151Lg and MUSC 200mgw. Bare prerequisite codes may not match suffixed entries.
+
+Fix:
+The generator (backend/tools/build-catalog.mjs) constructs codes using the USC
+suffix, skips courses outside the existing unit rule, omits meetings with invalid
+or unscheduled times, and retains whole instructor names up to the column limit.
+It maps bare prerequisites to unique suffixed codes when possible, removes
+self-references, and counts remaining unresolved references. The README documents
+widening the suffix validation in CourseDataService and PreferencesNormalizer to
+allow up to four letters. The generated Spring 2027 catalog contains 4,241 courses.
+The original catalog fixture remains separate from the generated catalog.
+
+Command:
+    node backend/tools/build-catalog.mjs 20271
+
+Explanation:
+External API data must be normalized before it can satisfy the application's
+validation rules and database constraints. Handling invalid records at the
+conversion stage prevents a single problematic entry from disrupting the entire
+import. Keeping production catalog data separate from the test fixture also
+makes existing tests more predictable and reproducible.
+
+======================================================================
+ENTRY 5 - Connecting the frontend and backend securely
+======================================================================
+Prompt summary:
+Create a React and TypeScript component that lets a student select or drag and
+drop a STARS PDF and upload it to POST /api/academic-record/stars. Reuse the
+application's session and CSRF mechanism, provide upload progress and cancellation,
+and display a separate parsing state before rendering course, unit, and requirement
+results. Keep frontend types consistent with the Java response records.
+
+Issues:
+A normal fetch-based upload does not provide the upload progress events needed
+by this interface. Sending the last byte does not mean the backend has finished
+parsing. The endpoint also requires a signed-in session and CSRF header, and an
+upload might be cancelled while the CSRF token is still being retrieved.
+
+Fix:
+academicRecordApi.ts uses XMLHttpRequest with a FormData part named file. It
+retrieves the CSRF token, includes credentials, and sends X-XSRF-TOKEN when
+available. Upload events calculate the percentage, and StarsReportUpload.tsx
+switches to an indeterminate parsing state when the upload reaches 100 percent.
+The request can be aborted, including cancellation during token retrieval. HTTP
+and network errors are converted to readable messages. AcademicRecord.ts mirrors
+the backend data types.
+
+Code excerpt (academicRecordApi.ts):
+    request.withCredentials = true
+    if (token !== null) request.setRequestHeader('X-XSRF-TOKEN', token)
+    request.send(body)
+
+Explanation:
+Separating upload progress from server processing gives students a more accurate
+representation of what the application is doing. Reusing session credentials
+and the CSRF token preserves the existing security model. Explicit UI states,
+error handling, and cancellation also improve usability when a connection is
+slow or a request fails unexpectedly.
+
+======================================================================
+ENTRY 6 - Regression testing, integration, and privacy
+======================================================================
+Prompt summary:
+Add JUnit tests for PDF validation, STARS parsing, catalog title resolution, and
+importing the generated USC catalog. Use a synthetic STARS fixture instead of
+committing a real academic report. Verify that duplicate courses, transfer totals,
+in-progress flags, shortened titles, and ambiguous suffixes are handled properly.
+Confirm the endpoint respects the existing authentication and CSRF requirements.
+
+Issues:
+Testing only one ordinary PDF would not cover unusual report formatting or
+invalid uploads. Unit tests with a small catalog would not expose incompatibility
+with the full USC dataset. Real STARS PDFs also contain personal information,
+including student IDs, which should not be committed as test data or returned
+unnecessarily by the endpoint.
+
+Fix:
+STARSReportParserTest uses a synthetic fixture and covers row normalization,
+deduplication, requirement parsing, title sources, legend handling, and omission
+of the student ID. StarsPdfTextExtractorTest covers invalid inputs.
+CatalogCourseTitleResolverTest covers suffix matching and ambiguous lookups.
+GeneratedCatalogImportTest exercises the generated catalog through CourseDataService
+and checks that over 4,000 courses import without warnings. StarsReportService
+uses a read-only transaction, returns the parsed record, and does not save it.
+
+Explanation:
+Unit tests isolate specific parsing and validation behavior, making failures
+easier to diagnose. Integration testing additionally verifies that generated
+catalog data works with the real importer. A synthetic fixture provides repeatable
+coverage without exposing a student's private information. This combination
+reduces regression risk and improves confidence in the feature.
+
+======================================================================
+VERIFICATION AND REMAINING LIMITATIONS
+======================================================================
+The feature README reports the following prior results (not rerun when this log
+was prepared):
+- Maven suite: 264 tests, 0 failures, 23 skipped (MySQL-only tests).
+- Feature tests: 32 parser, 4 extractor, 4 resolver, 1 catalog import test.
+- Authenticated PDF upload: HTTP 200, 31 courses and 14 requirements.
+- Missing session or missing CSRF header: HTTP 403.
+- Non-PDF upload: HTTP 400.
+- No student ID in the returned record.
+- Frontend typecheck, lint, and build completed; signed-in browser workflow not
+  yet tested because the login page was a placeholder.
+
+Remaining limitations:
+- The feature does not persist academic records. Catalog titles reflect the
+  loaded term, not necessarily the title when the student took a course.
+- Courses missing from that catalog fall back to the printed STARS title. The
+  29-character and 60-character heuristics cannot detect every truncation and
+  can flag genuinely complete titles.
+- The current section schema cannot safely represent multiple terms with reused
+  section numbers. Changing that schema is outside this feature's scope.
+- The handoff reports that the branch was not merged and that a CourseRepository
+  conflict remains. The ZIP does not establish the current remote PR status.
+- The archive does not include the full build configuration or all shared files;
+  the historical test results and shared-file diffs are reported from the README,
+  not independently verified against the full repository.
+
+Source consistency note: The README describes the STARS truncation threshold as
+28 characters and says unresolved prerequisites are pruned. The supplied source
+instead sets STARS_TITLE_WIDTH to 29 and counts dangling prerequisites without
+removing them in the generator. This log follows the supplied code.
+
+Time spent: 8 hours
+AI tools used: Claude Opus 5
