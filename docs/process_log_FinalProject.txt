@@ -1,0 +1,276 @@
+# AI-Assisted Development Log
+# USC Course Planner - CSCI 201 Final Project
+# Student Name: Stephanie Muoka
+# Role: Person 4 - Course Catalog Data
+# Date: 12/04/2026
+
+================================================================================
+SESSION 1: Understanding the Catalog Data Model
+================================================================================
+
+PROMPT 1:
+"I'm in charge of course catalog data for our course planner: loading courses,
+sections, meeting times, and tags into MySQL. Before any code, explain how
+these four things relate to each other, what tables we need, and what the keys
+should be. Person 1 owns the overall schema, so tell me what I need to agree on
+with them. Then quiz me with 3 quick questions to check I understand it."
+
+AI RESPONSE SUMMARY:
+- A course (like CSCI 201) is the general class. A section is one specific
+  offering of it with its own section ID, instructor, and seats
+- One course has many sections, and one section can have many meeting times
+  (for example a lecture on Tue/Thu plus a lab on Friday), so meeting times
+  need their own table instead of columns on the section
+- Tags (like requirement categories) are many-to-many with courses, so they
+  need a join table (course_tags) between courses and tags
+- Suggested keys: course code as the unique key for courses, the USC section
+  ID for sections, and foreign keys from sections to courses and from meeting
+  times to sections
+- Things to agree on with Person 1: table and column names, which columns are
+  unique, and how other features (search, plan generation) will reference
+  sections
+- The quiz asked why meeting times can't just be two columns on the section,
+  what breaks if two courses share a tag without a join table, and which ID
+  the plan generator should store when a student picks a class
+
+WHAT I LEARNED:
+- The plan generator schedules sections, not courses, because only sections
+  have actual times. Search mostly shows courses. That's why both levels need
+  to exist in the database.
+- Putting meeting times in their own table means a section with a lecture and
+  a lab is just two rows, and checking for time conflicts is the same check
+  for every row.
+- A join table is the normal way to model many-to-many in SQL. Each row is
+  just (course_id, tag_id).
+
+ISSUES ENCOUNTERED:
+- Some sections don't have set meeting times (online/asynchronous sections or
+  times listed as TBA). My first idea was to make the day and time columns
+  required, which would have made those sections fail to load.
+
+HOW I FIXED IT:
+- I let a section exist with zero rows in the meeting times table instead of
+  forcing fake times. Sections with no meeting rows are still searchable, and
+  the plan generator treats them as never conflicting:
+```sql
+CREATE TABLE meeting_times (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    section_id  VARCHAR(20) NOT NULL,
+    day_of_week VARCHAR(3)  NOT NULL,
+    start_time  TIME        NOT NULL,
+    end_time    TIME        NOT NULL,
+    FOREIGN KEY (section_id) REFERENCES sections(section_id)
+);
+```
+- I told Person 1 and Person 6 (plan generation) about this so they don't
+  assume every section has at least one meeting time.
+
+================================================================================
+SESSION 2: Loading the Catalog on Startup
+================================================================================
+
+PROMPT 2:
+"Write the code that loads the course catalog into the database when the
+Spring Boot backend starts. Flyway already creates the tables from
+backend/src/main/resources/db/migration. Make the import controlled by an
+environment variable (CATALOG_LOAD_ON_STARTUP) so we can turn it off, and
+explain how Spring decides whether Flyway or my loader runs first."
+
+AI RESPONSE SUMMARY:
+- Flyway runs its migrations while Spring Boot is starting up, before the app
+  is ready. A loader that runs as an ApplicationRunner runs after startup, so
+  the tables already exist by the time it tries to insert
+- Wrapped the loader in a property check so it only runs when
+  CATALOG_LOAD_ON_STARTUP=true
+- The loader reads the catalog file, creates the course, then its sections,
+  then each section's meeting times and tags
+- Suggested doing the whole import inside one transaction so a failure
+  halfway through doesn't leave a half-loaded catalog
+
+WHAT I LEARNED:
+- Flyway owns the schema and the loader owns the data. Schema changes go in a
+  new migration file, never in the loader.
+- Spring Boot maps environment variables to properties automatically, so
+  CATALOG_LOAD_ON_STARTUP becomes catalog.load-on-startup.
+- Using a transaction means the import either fully works or fully rolls
+  back, which makes failures easier to debug.
+
+ISSUES ENCOUNTERED:
+- Sample users and saved plans were loading along with the catalog. That's
+  fine for local testing, but in production we only want real course data,
+  not fake accounts.
+
+HOW I FIXED IT:
+- I kept the catalog import controlled by the environment variable and moved
+  the sample users and plans so they only load with the dev profile:
+```java
+@Component
+@ConditionalOnProperty(name = "catalog.load-on-startup", havingValue = "true")
+public class CatalogLoader implements ApplicationRunner {
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        // load courses, then sections, then meeting times and tags
+    }
+}
+```
+```java
+@Component
+@Profile("dev")
+public class SampleDataLoader implements ApplicationRunner { ... }
+```
+- Locally we run with the dev profile and get everything. In production the
+  dev profile stays off, so only the catalog loads.
+
+================================================================================
+SESSION 3: Making the Import Safe to Re-Run and Documenting Updates
+================================================================================
+
+PROMPT 3:
+"The catalog import runs every time the backend starts. What happens when it
+runs on a database that already has the catalog in it? Fix it so restarting is
+safe, and help me write a short doc explaining how to update the catalog for a
+new semester."
+
+AI RESPONSE SUMMARY:
+- Plain INSERTs would either crash on the unique keys or, on tables without a
+  unique key (meeting times), create duplicate rows on every restart
+- Suggested using the natural keys (course code, section ID) to update a row
+  if it already exists and insert it if it doesn't
+- For meeting times, which don't have a natural key, delete the section's old
+  meeting rows and insert the new ones inside the same transaction
+- Outline for the catalog update doc: where the catalog file lives, how to
+  replace it, how to trigger the import, and how to check it worked
+
+WHAT I LEARNED:
+- An import that runs automatically needs to be idempotent, meaning running
+  it twice gives the same result as running it once.
+- Our hosting matters here: Render's free tier spins down after 15 minutes of
+  inactivity, so the backend restarts often and the import runs every time.
+- Replacing a section's meeting rows is simpler than matching up old rows
+  with new ones, and the transaction keeps it from ever being half-updated.
+
+ISSUES ENCOUNTERED:
+- Restarting the backend locally a second time doubled the meeting times for
+  every section. The search page then showed every class time twice, and the
+  conflict check was comparing against duplicate rows.
+
+HOW I FIXED IT:
+- Courses and sections now update if they already exist, and meeting times
+  are replaced per section:
+```sql
+INSERT INTO sections (section_id, course_code, instructor, units)
+VALUES (?, ?, ?, ?)
+ON DUPLICATE KEY UPDATE
+    instructor = VALUES(instructor),
+    units      = VALUES(units);
+
+DELETE FROM meeting_times WHERE section_id = ?;
+-- then insert that section's current meeting times
+```
+- I restarted the backend three times and checked the row counts with
+  SELECT COUNT(*) on each table. The counts stayed the same every time.
+- I wrote the catalog update doc so the next person can swap in a new
+  semester's catalog file and restart without needing to ask me.
+
+================================================================================
+SESSION 4: Reviewing the Deployment Document
+================================================================================
+
+PROMPT 4:
+[Pasted our team's full deployment document: Docker, Vercel for the React
+frontend, Render for the Spring Boot backend, and Cloudflare tentatively for
+the database, plus the environment variables and the verification steps.]
+
+AI RESPONSE SUMMARY:
+- Pointed out that the document never actually says where MySQL runs. Render
+  doesn't offer managed MySQL (only Postgres), so running MySQL there means a
+  paid private service with a persistent disk. Cloudflare doesn't host MySQL
+  either. Aiven's free MySQL tier stopped accepting new databases in November
+  2026, and its cheapest MySQL plan is $5/month
+- Found leftover edit text where old and new versions got merged together,
+  like VITE_API_BASE_URLNEXT_PUBLIC_API_BASE_URL. The frontend is Vite, so
+  the variable should be VITE_API_BASE_URL. NEXT_PUBLIC_ is for Next.js
+- Explained that the deploy order goes in a circle: Vercel needs the Render
+  URL and Render's CORS setting needs the Vercel URL. The order that works is
+  database, then backend, then frontend, then set CORS and redeploy the
+  backend
+- Flagged that Render's free tier only has 512 MB of RAM, which is tight for
+  Spring Boot, and that Render tells the app which port to use through the
+  PORT environment variable
+- Connected this to my part: with CATALOG_LOAD_ON_STARTUP=true and the
+  backend restarting after every spin-down, the catalog import has to be safe
+  to re-run (see Session 3)
+- Gave a cleaned-up version of the document with the database host left as
+  TBD for the team to decide
+
+WHAT I LEARNED:
+- "Free hosting" usually covers the frontend and backend but not a MySQL
+  database. The database is the piece that costs money.
+- Vite env variables are baked into the build, so changing the API URL on
+  Vercel means redeploying the frontend, not just saving the variable.
+- CORS has to list the exact frontend URL. Vercel preview deploys get a new
+  URL each time, so CORS set to the production URL will block previews.
+- Hosted MySQL usually needs SSL, so the JDBC URL may need extra parameters
+  like sslMode=REQUIRED.
+
+ISSUES ENCOUNTERED:
+- Our plan had no working database host. The document listed Cloudflare for
+  the database, but Cloudflare can't host MySQL, and the step for setting up
+  MySQL on Render didn't mention that it costs money.
+- Several lines of the document were unreadable because of merged edits, and
+  the deploy steps were in an order that wouldn't have worked.
+
+HOW I FIXED IT:
+- I replaced the document with the cleaned-up version: removed the
+  Cloudflare section, made the database its own step (host TBD), fixed the
+  merged lines, and reordered the steps so each service has what it needs
+  when it's deployed:
+```
+1. Database (MySQL 8) - host TBD
+2. Backend (Render, Docker) - SPRING_DATASOURCE_*, CATALOG_LOAD_ON_STARTUP=true,
+   JAVA_TOOL_OPTIONS=-Xmx300m, server.port=${PORT:8080}
+3. Frontend (Vercel) - VITE_API_BASE_URL=<Render URL>
+4. Set APP_CORS_ALLOWED_ORIGINS to the Vercel URL, redeploy backend, test
+```
+- I added a note under the backend step that the catalog import is safe to
+  re-run on restart, since that depends on my Session 3 fix.
+- I brought the database host decision to the team instead of leaving it to
+  be discovered on deploy day.
+
+================================================================================
+REFLECTION
+================================================================================
+
+Most useful AI assistance:
+- Having the data model explained before writing any loader code, so I knew
+  why sections and meeting times had to be separate tables
+- Having the deployment document reviewed against how the hosting platforms
+  actually work right now, which caught a missing database host before
+  deploy day
+
+Challenges I solved with AI help:
+- Sections with no meeting times (online/TBA) that broke my first schema
+- Sample data loading in production
+- Duplicate meeting times every time the backend restarted
+- A deployment plan with no working database host
+
+What I would do differently:
+- Make the import idempotent from the start, since it was always going to
+  run on every startup
+- Check what each hosting platform actually supports (and what's free)
+  before writing it into the plan
+
+Key concepts learned:
+- One-to-many and many-to-many relationships in SQL, and when to use a join
+  table
+- Flyway owns the schema and the loader owns the data. Schema changes go in
+  migrations.
+- Spring profiles and environment variables let the same code behave
+  differently in dev and production.
+- An automatic import has to be idempotent, especially on hosting where the
+  app restarts often.
+- Deployment order matters when services need each other's URLs.
+
+Time spent: ~15 hours
+AI tools used: [Claude]
